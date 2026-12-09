@@ -100,7 +100,7 @@ export function ProductPicker({ options, value, fallbackName, onChange, forSale 
         onClick={open}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-bark/15 bg-paper px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-copper"
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-bark/15 bg-paper px-3 py-2 text-left text-sm font-medium text-ink shadow-[0_1px_2px_rgba(54,36,15,0.06)] transition-colors duration-150 ease-out hover:border-copper disabled:cursor-not-allowed"
       >
         {selected?.image ? (
           <img
@@ -140,7 +140,7 @@ export function ProductPicker({ options, value, fallbackName, onChange, forSale 
               onKeyDown={(event) => {
                 if (event.key === 'Enter') event.preventDefault();
               }}
-              className="min-h-11 w-full rounded-xl border border-bark/15 bg-cream pl-10 pr-11 text-base text-ink placeholder:text-muted/75 focus-visible:outline-2 focus-visible:outline-copper"
+              className="min-h-11 w-full rounded-xl border border-bark/15 bg-cream pl-10 pr-11 text-base text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-copper"
             />
             {query && (
               <button
@@ -150,7 +150,7 @@ export function ProductPicker({ options, value, fallbackName, onChange, forSale 
                   searchRef.current?.focus();
                 }}
                 aria-label="ล้างคำค้นหา"
-                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-muted transition-colors hover:bg-panel hover:text-ink"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-muted transition-colors duration-150 ease-out hover:bg-panel hover:text-ink disabled:cursor-not-allowed"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -177,7 +177,7 @@ export function ProductPicker({ options, value, fallbackName, onChange, forSale 
                       onChange(option.id);
                       close();
                     }}
-                    className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm transition-colors hover:bg-cream aria-pressed:bg-panel aria-pressed:ring-1 aria-pressed:ring-copper/45 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                    className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm transition-colors duration-150 ease-out hover:bg-cream aria-pressed:bg-panel aria-pressed:ring-1 aria-pressed:ring-copper/45 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                   >
                     {option.image ? (
                       <img
@@ -203,7 +203,7 @@ export function ProductPicker({ options, value, fallbackName, onChange, forSale 
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {option.price != null && option.price > 0 && (
-                          <span className="text-xs font-semibold tabular-nums text-copper">
+                          <span className="text-xs font-semibold tabular-nums text-bark2">
                             ฿{option.price.toLocaleString('th-TH')}
                           </span>
                         )}

@@ -47,6 +47,9 @@ export interface DashboardViewProps {
   hideFinancials?: boolean;
 }
 
+const CARD_SURFACE_CLASS =
+  'bg-paper rounded-2xl border border-bark/10 shadow-[0_1px_2px_rgba(54,36,15,0.06),0_4px_12px_-6px_rgba(54,36,15,0.08)]';
+
 const CHANNEL_BAR_STYLES = [
   { bar: 'bg-copper', dot: 'bg-copper' },
   { bar: 'bg-bark', dot: 'bg-bark' },
@@ -67,7 +70,7 @@ const ORDER_STATUS_META: Record<OrderStatus, { label: string; className: string 
   },
   confirmed: {
     label: 'แพ็คแล้ว/พร้อมส่ง',
-    className: 'bg-copper/12 text-copper border border-copper/25'
+    className: 'bg-copper/15 text-bark2 border border-copper/30'
   },
   shipped: {
     label: 'ส่งแล้ว',
@@ -133,7 +136,7 @@ const SalesChartTooltip: React.FC<SalesTooltipProps> = ({ active, payload, label
   if (!active || !payload || payload.length === 0) return null;
   const rawValue = toNumericValue(payload[0]?.value);
   return (
-    <div className="rounded-xl border border-bark2 bg-bark px-3 py-2 text-xs text-paper shadow-lg">
+    <div className="rounded-xl border border-bark2 bg-bark px-3 py-2 text-xs text-paper shadow-[0_12px_28px_-10px_rgba(54,36,15,0.45)]">
       <p className="font-medium text-sand tabular-nums">{label}</p>
       <p className="mt-0.5 text-sm font-bold text-paper tabular-nums">
         ยอดขาย {formatBaht(rawValue)}
@@ -180,7 +183,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="h-7 w-36 rounded-xl erp-shimmer" />
             <div className="h-4 w-64 max-w-full rounded-lg erp-shimmer" />
           </div>
-          <div className="h-[54px] w-full md:w-72 rounded-2xl border border-bark/10 bg-paper p-1.5 flex items-center justify-between gap-2 shadow-2xs">
+          <div className="h-[54px] w-full md:w-72 rounded-2xl border border-bark/10 bg-paper p-1.5 flex items-center justify-between gap-2 shadow-[0_1px_2px_rgba(54,36,15,0.06)]">
             <div className="h-9 w-20 rounded-xl erp-shimmer" />
             <div className="h-5 w-20 rounded-lg erp-shimmer" />
             <div className="h-9 w-20 rounded-xl erp-shimmer" />
@@ -190,7 +193,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Quick Actions Skeleton */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5" aria-hidden="true">
           <div className="h-12 sm:w-44 rounded-xl erp-shimmer" />
-          <div className="h-12 sm:w-44 rounded-xl border border-bark/10 bg-paper p-2 flex items-center justify-center">
+          <div className="h-12 sm:w-44 rounded-xl border border-bark/10 bg-paper p-2 flex items-center justify-center shadow-[0_1px_2px_rgba(54,36,15,0.05)]">
             <div className="h-4 w-28 rounded-md erp-shimmer" />
           </div>
         </div>
@@ -200,7 +203,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {[0, 1, 2, 3].map(idx => (
             <div
               key={idx}
-              className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-4 min-h-[124px]"
+              className={`${CARD_SURFACE_CLASS} p-3.5 sm:p-4 md:p-5 flex flex-col justify-between gap-4 min-h-[124px]`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="h-3.5 w-24 max-w-[70%] rounded-md erp-shimmer" />
@@ -216,7 +219,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Charts Skeleton */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6" aria-hidden="true">
-          <div className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col gap-4">
+          <div className={`${CARD_SURFACE_CLASS} p-4 md:p-5 lg:col-span-2 flex flex-col gap-4`}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="size-7 rounded-lg erp-shimmer" />
@@ -235,7 +238,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col gap-4">
+          <div className={`${CARD_SURFACE_CLASS} p-4 md:p-5 flex flex-col gap-4`}>
             <div className="flex items-center gap-2">
               <div className="size-7 rounded-lg erp-shimmer" />
               <div className="h-4 w-36 rounded-md erp-shimmer" />
@@ -295,13 +298,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-          <div className="inline-flex min-w-0 flex-1 md:flex-initial items-center justify-between rounded-2xl border border-bark/12 bg-paper p-1 shadow-2xs">
+          <div className="inline-flex min-w-0 flex-1 md:flex-initial items-center justify-between rounded-2xl border border-bark/12 bg-paper p-1 shadow-[0_1px_2px_rgba(54,36,15,0.06)]">
             <button
               type="button"
               onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, -1))}
               disabled={loadingDashboard}
               aria-label="เดือนก่อนหน้า"
-              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-2 sm:px-3 text-xs font-semibold text-bark whitespace-nowrap transition-colors hover:bg-panel disabled:opacity-35"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-2 sm:px-3 text-xs font-semibold text-bark whitespace-nowrap transition-colors duration-150 ease-out hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
               <ChevronLeft className="size-4 shrink-0 text-copper" aria-hidden="true" />
               <span>เดือนก่อน</span>
@@ -316,7 +319,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, 1))}
               disabled={loadingDashboard || isCurrentMonth}
               aria-label="เดือนถัดไป"
-              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-2 sm:px-3 text-xs font-semibold text-bark whitespace-nowrap transition-colors hover:bg-panel disabled:opacity-30"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-2 sm:px-3 text-xs font-semibold text-bark whitespace-nowrap transition-colors duration-150 ease-out hover:bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
               <span>เดือนถัดไป</span>
               <ChevronRight className="size-4 shrink-0 text-copper" aria-hidden="true" />
@@ -328,7 +331,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               onClick={() => onSelectMonth(currentMonth)}
               disabled={loadingDashboard}
-              className="min-h-11 rounded-2xl border border-copper/30 bg-panel px-4 text-xs font-semibold text-bark shadow-2xs transition-colors hover:bg-sand/45 disabled:opacity-40 whitespace-nowrap"
+              className="min-h-11 rounded-2xl border border-copper/30 bg-panel px-4 text-xs font-semibold text-bark shadow-[0_1px_2px_rgba(54,36,15,0.05)] transition-colors duration-150 ease-out hover:bg-sand/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-panel whitespace-nowrap"
             >
               เดือนนี้
             </button>
@@ -341,7 +344,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onQuickCreateOrder}
-          className="min-w-0 min-h-12 rounded-xl bg-copper hover:bg-bark2 text-white px-2.5 sm:px-4 text-xs sm:text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-w-0 min-h-12 rounded-xl bg-copper hover:bg-bark2 text-white px-2.5 sm:px-4 text-xs sm:text-sm font-semibold shadow-[0_1px_2px_rgba(54,36,15,0.14),0_2px_8px_-3px_rgba(158,108,59,0.4)] transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           <Plus className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">สร้างออเดอร์ใหม่</span>
@@ -349,7 +352,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onQuickCreatePurchase}
-          className="min-w-0 min-h-12 rounded-xl border border-bark/15 bg-paper text-bark hover:bg-panel px-2.5 sm:px-4 text-xs sm:text-sm font-semibold shadow-2xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-w-0 min-h-12 rounded-xl border border-bark/15 bg-paper text-bark hover:bg-panel px-2.5 sm:px-4 text-xs sm:text-sm font-semibold shadow-[0_1px_2px_rgba(54,36,15,0.06)] transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           <Plus className="size-4 shrink-0 text-copper" aria-hidden="true" />
           <span className="truncate">รับสินค้าเข้าคลัง</span>
@@ -365,7 +368,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* KPI Cards Grid */}
       <div
-        className={`grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 transition-opacity duration-200 ${
+        className={`grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 transition-opacity duration-200 ease-out ${
           loadingDashboard ? 'opacity-65' : 'opacity-100'
         }`}
         aria-busy={loadingDashboard || undefined}
@@ -373,7 +376,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       >
         {/* Card 1: Monthly Sales */}
         <div
-          className="min-w-0 bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-3.5 sm:p-4 md:p-5 flex flex-col justify-between gap-3`}
           id="kpi-sales"
         >
           <div className="flex justify-between items-start gap-1.5">
@@ -394,7 +397,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Card 2: Monthly Profit */}
         <div
-          className="min-w-0 bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-3.5 sm:p-4 md:p-5 flex flex-col justify-between gap-3`}
           id="kpi-profit"
         >
           <div className="flex justify-between items-start gap-1.5">
@@ -445,7 +448,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Card 3: Stock Value & Units */}
         <div
-          className="min-w-0 bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-3.5 sm:p-4 md:p-5 flex flex-col justify-between gap-3`}
           id="kpi-inventory"
         >
           <div className="flex justify-between items-start gap-1.5">
@@ -474,7 +477,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
             <p className="text-xs font-medium text-bark mt-1.5 tabular-nums">
               สะสม{' '}
-              <span className="font-bold text-copper text-sm tabular-nums">
+              <span className="font-bold text-bark2 text-sm tabular-nums">
                 {totalStockUnits.toLocaleString('th-TH')}
               </span>{' '}
               ชิ้นในคลัง
@@ -486,9 +489,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onOpenPendingOrders}
-          className={`min-w-0 group p-3.5 sm:p-4 md:p-5 rounded-2xl border shadow-2xs flex flex-col justify-between gap-3 text-left transition-colors min-h-[124px] ${
+          className={`min-w-0 group p-3.5 sm:p-4 md:p-5 rounded-2xl border shadow-[0_1px_2px_rgba(54,36,15,0.06),0_4px_12px_-6px_rgba(54,36,15,0.08)] hover:shadow-[0_4px_14px_-4px_rgba(54,36,15,0.14)] flex flex-col justify-between gap-3 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper min-h-[124px] ${
             hasPendingOrders
-              ? 'bg-panel/70 border-copper/30 hover:border-copper/60 hover:bg-panel'
+              ? 'bg-panel/75 border-copper/30 hover:border-copper/60 hover:bg-panel'
               : 'bg-paper border-bark/10 hover:border-copper/40 hover:bg-panel/50'
           }`}
           id="kpi-pending"
@@ -496,7 +499,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex w-full justify-between items-start gap-1.5">
             <span className="text-xs font-semibold text-muted leading-snug">ออเดอร์รอดำเนินการ</span>
             <div
-              className={`p-2 rounded-xl shrink-0 transition-colors ${
+              className={`p-2 rounded-xl shrink-0 transition-colors duration-150 ease-out ${
                 hasPendingOrders
                   ? 'bg-copper/15 text-copper group-hover:bg-copper group-hover:text-white'
                   : 'bg-panel text-copper group-hover:bg-copper/15'
@@ -508,13 +511,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="w-full min-w-0">
             <h3
               className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight truncate ${
-                hasPendingOrders ? 'text-copper' : 'text-ink'
+                hasPendingOrders ? 'text-bark2' : 'text-ink'
               }`}
             >
               {pendingOrdersCount.toLocaleString('th-TH')} บิล
             </h3>
-            <p className="text-xs text-bark mt-1 flex items-center gap-0.5 font-semibold group-hover:text-copper transition-colors">
-              ดูรายการรอส่ง <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
+            <p className="text-xs text-bark mt-1 flex items-center gap-0.5 font-semibold group-hover:text-bark2 transition-colors duration-150 ease-out">
+              ดูรายการรอส่ง <ArrowUpRight className="size-3.5 shrink-0 text-copper" aria-hidden="true" />
             </p>
           </div>
         </button>
@@ -522,7 +525,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Charts & Channel Breakdown Grid */}
       <div
-        className={`grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 transition-opacity duration-200 ${
+        className={`grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 transition-opacity duration-200 ease-out ${
           loadingDashboard ? 'opacity-65' : 'opacity-100'
         }`}
         aria-busy={loadingDashboard || undefined}
@@ -530,7 +533,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       >
         {/* Daily Sales Trend BarChart */}
         <div
-          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-4 md:p-5 lg:col-span-2 flex flex-col`}
           id="chart-trend-card"
         >
           <div className="flex items-center justify-between gap-2 mb-4">
@@ -587,13 +590,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ? 'ยังไม่มีข้อมูลยอดขายในรอบนี้'
                     : 'ยอดขายจะแสดงหลังเปิดบิลแรก'}
                 </p>
-                {!setupProgress.hasSalesActivity && setupProgress.activeStockQty > 0 && (
+                {!isCurrentMonth ? (
                   <button
                     type="button"
-                    onClick={() => onNavigate('orders')}
-                    className="min-h-11 rounded-xl bg-copper px-4 text-xs font-semibold text-white transition-colors hover:bg-bark2"
+                    onClick={() => onSelectMonth(currentMonth)}
+                    className="min-h-11 rounded-xl border border-copper/30 bg-panel px-4 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-sand/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                   >
-                    เปิดบิลขาย
+                    กลับไปเดือนนี้
+                  </button>
+                ) : setupProgress.activeStockQty > 0 ? (
+                  <button
+                    type="button"
+                    onClick={onQuickCreateOrder}
+                    className="min-h-11 rounded-xl bg-copper px-4 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:bg-bark2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+                  >
+                    + สร้างออเดอร์ใหม่
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onQuickCreatePurchase}
+                    className="min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-sand/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+                  >
+                    + รับสินค้าเข้าคลัง
                   </button>
                 )}
               </div>
@@ -603,7 +622,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Channel Breakdown (Compact Stacked Proportion Bar) */}
         <div
-          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-4 md:p-5 flex flex-col justify-between`}
           id="chart-channel-card"
         >
           <div>
@@ -641,7 +660,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     return (
                       <div
                         key={`${item.name}-${index}`}
-                        className={`h-full first:rounded-l-full last:rounded-r-full transition-all ${style.bar}`}
+                        className={`h-full first:rounded-l-full last:rounded-r-full ${style.bar}`}
                         style={{ width: `${widthPct}%` }}
                         title={`${item.name} ${displayPct}% (${formatBaht(item.value)})`}
                       />
@@ -696,7 +715,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6" id="dashboard-activity-grid">
         {/* Recent Orders */}
         <div
-          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-4 md:p-5 flex flex-col`}
           id="recent-orders-card"
         >
           <div className="flex justify-between items-center gap-2 mb-3">
@@ -709,10 +728,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('orders')}
-              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-3 -mr-2 text-xs font-semibold text-copper transition-colors hover:bg-panel hover:text-bark shrink-0"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-3 -mr-2 text-xs font-semibold text-bark2 transition-colors duration-150 ease-out hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper shrink-0"
             >
               <span>ดูทั้งหมด</span>
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              <ArrowUpRight className="size-3.5 text-copper" aria-hidden="true" />
             </button>
           </div>
 
@@ -729,7 +748,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       key={order.id}
                       type="button"
                       onClick={() => onOpenOrderById(order.id)}
-                      className="w-full min-h-[64px] flex items-center justify-between gap-3 rounded-xl border border-bark/10 bg-cream/70 px-3.5 py-3 text-left transition-colors hover:border-copper/40 hover:bg-panel/60"
+                      className="w-full min-h-[64px] flex items-center justify-between gap-3 rounded-xl border border-bark/10 bg-cream/75 px-3.5 py-3 text-left transition-[background-color,border-color,transform] duration-150 ease-out hover:border-copper/40 hover:bg-panel/60 active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -745,7 +764,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <p className="text-xs text-muted truncate">
                           <span>ผ่าน {channelLabel}</span>
                           <span className="mx-1.5 text-tan" aria-hidden="true">·</span>
-                          <span className="font-mono text-muted/75 tabular-nums">{shortId}</span>
+                          <span className="font-mono text-muted tabular-nums">{shortId}</span>
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -785,7 +804,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               onOpenOrderById(order.id);
                             }
                           }}
-                          className="hover:bg-panel/50 cursor-pointer transition-colors"
+                          className="hover:bg-panel/50 cursor-pointer transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper focus-visible:bg-panel/60"
                           title="คลิกเพื่อดูและจัดการบิลนี้"
                         >
                           <td className="py-3 px-3">
@@ -793,7 +812,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <div className="text-xs text-muted flex items-center gap-1.5 mt-0.5">
                               <span>ผ่าน {channelLabel}</span>
                               <span className="text-tan" aria-hidden="true">·</span>
-                              <span className="font-mono text-muted/75 tabular-nums">{shortId}</span>
+                              <span className="font-mono text-muted tabular-nums">{shortId}</span>
                             </div>
                           </td>
                           <td className="py-3 px-3 text-right text-sm font-bold text-ink tabular-nums whitespace-nowrap">
@@ -814,15 +833,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </>
           ) : (
-            <div className="min-h-44 flex flex-col items-center justify-center rounded-xl border border-dashed border-bark/15 bg-cream/80 p-5 text-center text-sm text-muted">
-              {setupProgress.hasSalesActivity ? 'ยังไม่มีออเดอร์ล่าสุด' : 'ยังไม่มีออเดอร์แรก'}
+            <div className="min-h-44 flex-1 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-bark/15 bg-cream/80 p-5 text-center text-sm text-muted">
+              <p>
+                {setupProgress.hasSalesActivity ? 'ยังไม่มีออเดอร์ล่าสุด' : 'ยังไม่มีออเดอร์แรก'}
+              </p>
+              {setupProgress.activeStockQty > 0 ? (
+                <button
+                  type="button"
+                  onClick={onQuickCreateOrder}
+                  className="min-h-11 rounded-xl bg-copper px-4 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:bg-bark2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+                >
+                  + สร้างออเดอร์ใหม่
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onQuickCreatePurchase}
+                  className="min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-sand/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
+                >
+                  + รับสินค้าเข้าคลัง
+                </button>
+              )}
             </div>
           )}
         </div>
 
         {/* Low Stock Alerts */}
         <div
-          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          className={`min-w-0 ${CARD_SURFACE_CLASS} p-4 md:p-5 flex flex-col`}
           id="low-stock-card"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -848,7 +886,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={variant.id}
                     className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 ${
                       isOutOfStock
-                        ? 'bg-clay/10 border-clay/25'
+                        ? 'bg-clay/8 border-clay/25'
                         : 'bg-panel/80 border-copper/20'
                     }`}
                   >
@@ -856,7 +894,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <p className="text-sm font-semibold text-ink truncate">{variant.name}</p>
                       <p
                         className={`text-xs font-bold mt-0.5 tabular-nums ${
-                          isOutOfStock ? 'text-clay' : 'text-copper'
+                          isOutOfStock ? 'text-clay' : 'text-bark2'
                         }`}
                       >
                         {isOutOfStock
@@ -867,7 +905,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onRestockVariant(variant.id)}
-                      className="shrink-0 min-h-11 inline-flex items-center gap-1 rounded-xl border border-copper/30 bg-paper px-3.5 text-xs font-semibold text-bark shadow-2xs transition-colors hover:border-copper hover:bg-copper hover:text-white"
+                      className="shrink-0 min-h-11 inline-flex items-center gap-1 rounded-xl border border-copper/30 bg-paper px-3.5 text-xs font-semibold text-bark shadow-[0_1px_2px_rgba(54,36,15,0.05)] transition-colors duration-150 ease-out hover:border-copper hover:bg-copper hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                     >
                       <Plus className="size-3.5 shrink-0" aria-hidden="true" />
                       <span>รับเข้าเพิ่ม</span>
@@ -885,7 +923,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('products')}
-                    className="mt-3 min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors hover:bg-sand/50"
+                    className="mt-3 min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-sand/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                   >
                     ไปเพิ่มสินค้า
                   </button>
@@ -895,14 +933,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <p className="text-sm font-medium text-muted">ยังไม่มีสต็อกพร้อมขาย</p>
                   <button
                     type="button"
-                    onClick={() => onNavigate('purchase')}
-                    className="mt-3 min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors hover:bg-sand/50"
+                    onClick={onQuickCreatePurchase}
+                    className="mt-3 min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-sand/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                   >
                     รับสินค้าเข้าคลัง
                   </button>
                 </>
               ) : (
-                <p className="text-sm font-medium text-muted">สต็อกเพียงพอทุกโมเดล</p>
+                <p className="text-sm font-medium text-muted">สต็อกเพียงพอทุกรุ่น</p>
               )}
             </div>
           )}

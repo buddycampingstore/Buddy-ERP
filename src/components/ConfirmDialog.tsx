@@ -80,7 +80,7 @@ export function useConfirm() {
         backdropPointerDownRef.current = false;
         if (startedOnBackdrop && event.target === event.currentTarget) settle(false);
       }}
-      className="erp fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl backdrop:bg-bark/55 backdrop:backdrop-blur-[2px]"
+      className="erp erp-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden overscroll-contain rounded-3xl border border-bark/12 bg-paper p-0 font-sans text-ink shadow-[0_24px_48px_-20px_rgba(54,36,15,0.38)] backdrop:bg-bark/55 backdrop:backdrop-blur-[2px]"
     >
       <div className="space-y-5 p-5 sm:p-6">
         <div className="flex items-start gap-3.5">
@@ -103,7 +103,7 @@ export function useConfirm() {
           <button
             type="button"
             onClick={() => settle(false)}
-            className="min-h-11 rounded-xl border border-bark/15 bg-cream px-4 text-sm font-semibold text-ink transition-colors hover:bg-panel"
+            className="min-h-11 rounded-xl border border-bark/15 bg-cream px-4 text-sm font-semibold text-ink transition-colors duration-150 ease-out hover:bg-panel disabled:cursor-not-allowed"
           >
             {pending.cancelLabel || 'ยกเลิก'}
           </button>
@@ -111,7 +111,7 @@ export function useConfirm() {
             type="button"
             autoFocus
             onClick={() => settle(true)}
-            className={`min-h-11 rounded-xl px-4 text-sm font-semibold text-white transition-colors ${
+            className={`min-h-11 rounded-xl px-4 text-sm font-semibold text-white transition-colors duration-150 ease-out disabled:cursor-not-allowed ${
               pending.tone === 'danger'
                 ? 'bg-clay hover:bg-clay/90'
                 : 'bg-copper hover:bg-bark2'

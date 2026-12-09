@@ -399,7 +399,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               type="button"
               onClick={() => void handleStartAdding()}
               disabled={openingForm || loadingProducts}
-              className="w-full sm:w-auto bg-copper hover:bg-caramel disabled:opacity-60 text-white text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs"
+              className="w-full sm:w-auto sm:min-w-[11rem] bg-copper hover:bg-caramel disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-copper text-white text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors duration-150 ease-out motion-reduce:transition-none shadow-[0_1px_2px_rgba(54,36,15,0.12),0_2px_6px_rgba(54,36,15,0.08)]"
               id="start-purchase-btn"
             >
               <Plus className="size-4.5 shrink-0" aria-hidden="true" />
@@ -416,7 +416,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               type="button"
               onClick={() => { setIsAdding(false); setSaveError(''); setSubmittedWithError(false); }}
               disabled={savingBatch}
-              className="w-full sm:w-auto bg-panel hover:bg-sand/40 disabled:opacity-50 text-bark border border-bark/12 text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full sm:w-auto bg-panel hover:bg-sand/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-panel text-bark border border-bark/12 text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
             >
               <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
               <span>กลับไปดูประวัติรับเข้า</span>
@@ -430,7 +430,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
         <form onSubmit={handleSaveBatch} noValidate className="space-y-5 pb-28 md:pb-6" id="purchase-form">
           <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Left column: Batch General details */}
-            <div className="min-w-0 bg-paper p-5 rounded-2xl border border-bark/10 shadow-2xs space-y-4 lg:col-span-1">
+            <div className="min-w-0 bg-paper p-5 rounded-2xl border border-bark/10 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)] space-y-4 lg:col-span-1">
               <h2 className="font-bold text-ink text-sm pb-3 border-b border-bark/10 flex items-center gap-2">
                 <Calendar className="size-4 text-copper shrink-0" aria-hidden="true" />
                 <span>ข้อมูลทั่วไปของล็อตสินค้า</span>
@@ -447,7 +447,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="min-h-11 text-sm px-3 py-2 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink tabular-nums"
+                    className="min-h-11 text-sm px-3 py-2 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink tabular-nums transition-colors duration-150 ease-out motion-reduce:transition-none"
                   />
                 </div>
               </div>
@@ -466,7 +466,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                     value={optionalNumberInputValue(shippingCost)}
                     onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
                     placeholder="0"
-                    className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink font-semibold tabular-nums"
+                    className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted font-semibold tabular-nums transition-colors duration-150 ease-out motion-reduce:transition-none"
                   />
                 </div>
 
@@ -482,7 +482,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                           setOtherCost(0);
                           setShowOtherCost(false);
                         }}
-                        className="min-h-11 px-3 -my-2 -mr-1.5 text-xs font-semibold text-muted hover:text-clay rounded-xl transition-colors"
+                        className="min-h-11 px-3 -my-2 -mr-1.5 text-xs font-semibold text-muted hover:text-clay rounded-xl transition-colors duration-150 ease-out motion-reduce:transition-none"
                       >
                         ซ่อน
                       </button>
@@ -496,16 +496,16 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                       value={optionalNumberInputValue(otherCost)}
                       onChange={(e) => setOtherCost(Math.max(0, parseFloat(e.target.value) || 0))}
                       placeholder="0"
-                      className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink font-semibold tabular-nums"
+                      className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted font-semibold tabular-nums transition-colors duration-150 ease-out motion-reduce:transition-none"
                     />
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setShowOtherCost(true)}
-                    className="w-full min-h-11 px-3.5 rounded-xl border border-dashed border-copper/40 bg-panel/35 hover:bg-panel text-copper text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full min-h-11 px-3.5 rounded-xl border border-dashed border-copper/45 bg-panel/35 hover:bg-panel text-bark text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
                   >
-                    <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                    <Plus className="size-3.5 text-copper shrink-0" aria-hidden="true" />
                     <span>เพิ่มค่าใช้จ่ายอื่น (ภาษี/จิปาถะ)</span>
                   </button>
                 )}
@@ -521,7 +521,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="เช่น สั่งโดยตรง ดำเนินการผ่านชิปปิ้งเจ้าประจำ"
                   rows={3}
-                  className="w-full text-sm p-3 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+                  className="w-full text-sm p-3 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted transition-colors duration-150 ease-out motion-reduce:transition-none"
                 />
               </div>
 
@@ -541,7 +541,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-bark/10">
                   <span className="font-semibold text-bark">ค่าใช้จ่ายเฉลี่ย/ชิ้น</span>
-                  <span className="font-bold text-copper tabular-nums text-sm">
+                  <span className="font-bold text-bark tabular-nums text-sm">
                     ฿{actualOverheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
                   </span>
                 </div>
@@ -549,7 +549,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
             </div>
 
             {/* Right column: Items selection & live cost/WAC preview */}
-            <div className="bg-paper p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col justify-between gap-5">
+            <div className="bg-paper p-5 rounded-2xl border border-bark/10 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)] lg:col-span-2 flex flex-col justify-between gap-5">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-bark/10">
                   <h2 className="font-bold text-ink text-sm flex items-center gap-2">
@@ -559,9 +559,9 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   <button
                     type="button"
                     onClick={handleAddItemRow}
-                    className="min-h-11 px-3 rounded-xl text-copper hover:bg-panel font-bold text-xs flex items-center gap-1.5 transition-colors"
+                    className="min-h-11 px-3 rounded-xl text-bark hover:bg-panel font-bold text-xs flex items-center gap-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
                   >
-                    <Plus className="size-4 shrink-0" aria-hidden="true" />
+                    <Plus className="size-4 text-copper shrink-0" aria-hidden="true" />
                     <span>เพิ่มสินค้า</span>
                   </button>
                 </div>
@@ -593,7 +593,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                       <div
                         key={idx}
                         ref={(el) => { rowRefs.current[idx] = el; }}
-                        className={`p-3.5 md:p-4 border rounded-2xl space-y-3 transition-colors scroll-my-28 ${
+                        className={`p-3.5 md:p-4 border rounded-xl space-y-3 transition-colors duration-150 ease-out motion-reduce:transition-none scroll-my-28 ${
                           isRowInvalid
                             ? 'bg-clay/5 border-clay'
                             : isDuplicateVariant
@@ -602,14 +602,14 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                         }`}
                       >
                         {isRowInvalid && (
-                          <div className="flex items-start gap-2 text-xs font-medium text-clay bg-clay/10 border border-clay/30 rounded-xl px-3 py-2">
+                          <div className="flex items-start gap-2 text-xs font-medium text-clay bg-clay/10 border border-clay/30 rounded-lg px-3 py-2">
                             <AlertTriangle className="size-4 shrink-0 text-clay mt-0.5" aria-hidden="true" />
                             <span>กรุณาเลือกสินค้าและกรอกจำนวนกับต้นทุนต่อชิ้นให้ครบถ้วน</span>
                           </div>
                         )}
 
                         {isDuplicateVariant && (
-                          <div className="flex items-start gap-2 text-xs font-medium text-amber-900 bg-amber-100/80 border border-amber-300/80 rounded-xl px-3 py-2">
+                          <div className="flex items-start gap-2 text-xs font-medium text-amber-900 bg-amber-100/80 border border-amber-300/80 rounded-lg px-3 py-2">
                             <AlertTriangle className="size-4 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
                             <span>เลือกสีนี้ซ้ำหลายแถว — แนะนำให้รวมจำนวนไว้ในแถวเดียวเพื่อให้พรีวิวต้นทุนเฉลี่ยตรงที่สุด</span>
                           </div>
@@ -627,7 +627,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                     setPreviewTitle(`${currentBrand?.name || 'สินค้า'} ${currentModel?.name || ''}`.trim());
                                   }}
                                   aria-label={`ขยายรูปภาพรายการที่ ${idx + 1}`}
-                                  className="block size-14 sm:size-16 rounded-xl overflow-hidden border border-bark/15 bg-paper shadow-2xs cursor-zoom-in hover:border-copper transition-colors shrink-0"
+                                  className="block size-14 sm:size-16 rounded-lg overflow-hidden border border-bark/15 bg-paper shadow-[0_1px_2px_rgba(54,36,15,0.06)] cursor-zoom-in hover:border-copper transition-colors duration-150 ease-out motion-reduce:transition-none shrink-0"
                                 >
                                   <img
                                     src={currentImage}
@@ -637,7 +637,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                   />
                                 </button>
                               ) : (
-                                <div className="size-14 sm:size-16 rounded-xl bg-panel/70 border border-bark/10 flex flex-col items-center justify-center text-tan shrink-0">
+                                <div className="size-14 sm:size-16 rounded-lg bg-panel/70 border border-bark/10 flex flex-col items-center justify-center text-tan shrink-0">
                                   <ImageIcon className="size-5" aria-hidden="true" />
                                 </div>
                               )}
@@ -661,13 +661,13 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                               <label className="block text-xs font-semibold text-muted mb-1">
                                 จำนวน (ชิ้น)
                               </label>
-                              <div className="flex items-stretch min-h-11 rounded-xl border border-bark/15 bg-paper overflow-hidden focus-within:border-copper">
+                              <div className="flex items-stretch min-h-11 rounded-lg border border-bark/15 bg-paper overflow-hidden focus-within:border-copper transition-colors duration-150 ease-out motion-reduce:transition-none">
                                 <button
                                   type="button"
                                   onClick={() => handleStepItemQty(idx, -1)}
                                   disabled={item.qty <= 1}
                                   aria-label={`ลดจำนวน รายการที่ ${idx + 1}`}
-                                  className="size-11 shrink-0 grid place-items-center bg-panel/70 hover:bg-panel text-bark border-r border-bark/12 disabled:opacity-35 transition-colors"
+                                  className="size-11 shrink-0 grid place-items-center bg-panel/70 hover:bg-panel text-bark border-r border-bark/12 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-panel/70 transition-colors duration-150 ease-out motion-reduce:transition-none"
                                 >
                                   <Minus className="size-4" aria-hidden="true" />
                                 </button>
@@ -695,7 +695,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                   type="button"
                                   onClick={() => handleStepItemQty(idx, 1)}
                                   aria-label={`เพิ่มจำนวน รายการที่ ${idx + 1}`}
-                                  className="size-11 shrink-0 grid place-items-center bg-panel/70 hover:bg-panel text-bark border-l border-bark/12 transition-colors"
+                                  className="size-11 shrink-0 grid place-items-center bg-panel/70 hover:bg-panel text-bark border-l border-bark/12 transition-colors duration-150 ease-out motion-reduce:transition-none"
                                 >
                                   <Plus className="size-4" aria-hidden="true" />
                                 </button>
@@ -724,7 +724,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                   handleUpdateItemRow(idx, 'unit_price', Number.isFinite(parsed) ? Math.max(0, parsed) : '');
                                 }}
                                 placeholder="0.00"
-                                className="w-full min-h-11 text-sm px-2.5 sm:px-3 py-2 bg-paper border border-bark/15 rounded-xl text-ink font-semibold tabular-nums text-right focus:border-copper"
+                                className="w-full min-h-11 text-sm px-2.5 sm:px-3 py-2 bg-paper border border-bark/15 rounded-lg text-ink placeholder:text-muted font-semibold tabular-nums text-right focus:border-copper transition-colors duration-150 ease-out motion-reduce:transition-none"
                                 required
                               />
                             </div>
@@ -737,7 +737,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                 disabled={items.length === 1}
                                 aria-label={`ลบสินค้าแถวที่ ${idx + 1}`}
                                 title="ลบแถวสินค้า"
-                                className="w-full sm:w-11 min-h-11 px-3 sm:px-0 text-muted hover:text-clay hover:bg-clay/10 border border-bark/12 sm:border-transparent rounded-xl transition-colors disabled:opacity-30 flex items-center justify-center gap-1.5 text-xs font-semibold"
+                                className="w-full sm:w-11 min-h-11 px-3 sm:px-0 text-muted hover:text-clay hover:bg-clay/10 border border-bark/12 sm:border-transparent rounded-lg transition-colors duration-150 ease-out motion-reduce:transition-none disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted flex items-center justify-center gap-1.5 text-xs font-semibold"
                               >
                                 <Trash2 className="size-4 shrink-0" aria-hidden="true" />
                                 <span className="sm:hidden text-clay">ลบสินค้าแถวนี้</span>
@@ -746,7 +746,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Cost & WAC preview strip */}
+                        {/* Cost & average preview strip */}
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-dashed border-bark/15 pt-2.5 text-xs text-muted">
                           <div>
                             ต้นทุนรวมค่าส่ง/ชิ้น:{' '}
@@ -765,7 +765,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             <span className="text-tan" aria-hidden="true">→</span>
                             <span>
                               ใหม่ประมาณ{' '}
-                              <strong className="text-copper">
+                              <strong className="text-bark">
                                 ฿{estNewWac.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </strong>
                             </span>
@@ -779,9 +779,9 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddItemRow}
-                  className="w-full min-h-11 rounded-xl border border-dashed border-copper/45 bg-panel/45 hover:bg-panel text-bark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full min-h-11 rounded-xl border border-dashed border-copper/45 bg-panel/45 hover:bg-panel text-bark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >
-                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <Plus className="size-4 text-copper shrink-0" aria-hidden="true" />
                   <span>เพิ่มสินค้าอีกรายการ</span>
                 </button>
               </div>
@@ -801,7 +801,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="block text-xs font-semibold text-copper">ต้นทุนรวม</span>
+                  <span className="block text-xs font-semibold text-bark2">ต้นทุนรวม</span>
                   <span className="font-extrabold text-bark text-sm sm:text-base tabular-nums">
                     ฿{totalBatchCostNew.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
@@ -811,7 +811,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           </fieldset>
 
           {/* Sticky Bottom Summary + Save Bar */}
-          <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-20 bg-bark text-paper rounded-2xl shadow-xl border border-bark2 p-3.5 sm:p-4 space-y-3">
+          <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-20 bg-bark text-paper rounded-2xl shadow-[0_8px_24px_rgba(54,36,15,0.28),0_2px_6px_rgba(54,36,15,0.18)] border border-bark2 p-3.5 sm:p-4 space-y-3">
             {saveError && (
               <div
                 role="alert"
@@ -843,14 +843,14 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   type="button"
                   onClick={() => { setIsAdding(false); setSaveError(''); setSubmittedWithError(false); }}
                   disabled={savingBatch}
-                  className="min-h-11 px-4 rounded-xl bg-bark2 hover:bg-white/15 disabled:opacity-50 text-sand text-sm font-semibold transition-colors"
+                  className="min-h-11 px-4 rounded-xl bg-bark2 hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-bark2 text-sand text-sm font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={savingBatch}
-                  className="flex-1 sm:flex-initial min-h-11 px-5 rounded-xl bg-copper hover:bg-caramel disabled:opacity-50 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 sm:flex-initial sm:min-w-[9.5rem] min-h-11 px-5 rounded-xl bg-copper hover:bg-caramel disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-copper text-white text-sm font-bold shadow-[0_1px_2px_rgba(0,0,0,0.2)] flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >
                   <Check className="size-4.5 shrink-0" aria-hidden="true" />
                   <span>{savingBatch ? 'กำลังบันทึก...' : 'บันทึกรับเข้า'}</span>
@@ -860,7 +860,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           </div>
         </form>
       ) : needsCatalogSetup ? (
-        <div className="bg-paper border border-bark/10 rounded-2xl p-8 md:p-10 text-center space-y-4 shadow-2xs">
+        <div className="bg-paper border border-bark/10 rounded-2xl p-8 md:p-10 text-center space-y-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)]">
           <div className="mx-auto size-14 rounded-2xl bg-panel text-copper flex items-center justify-center">
             <Package className="size-7" aria-hidden="true" />
           </div>
@@ -877,7 +877,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('products')}
-            className="inline-flex items-center justify-center gap-1.5 bg-copper hover:bg-caramel text-white text-sm font-semibold min-h-11 px-5 rounded-xl transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 bg-copper hover:bg-caramel text-white text-sm font-semibold min-h-11 px-5 rounded-xl transition-colors duration-150 ease-out motion-reduce:transition-none"
           >
             <Plus className="size-4" aria-hidden="true" />
             <span>ไปตั้งค่าสินค้า</span>
@@ -887,12 +887,12 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
         // ================== STATE: BATCH HISTORY ==================
         <div className="space-y-4" id="purchase-history">
           {/* Search Bar Card */}
-          <div className="bg-paper p-4 rounded-2xl border border-bark/10 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-paper p-4 rounded-2xl border border-bark/10 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h2 className="font-bold text-ink text-sm">ประวัติรับเข้า</h2>
               <p className="text-xs text-muted mt-0.5">แตะที่ล็อตเพื่อดูต้นทุนแยกและรายการสินค้าทั้งหมด</p>
             </div>
-            <div className="flex items-center gap-2 bg-cream border border-bark/15 px-3 rounded-xl w-full md:max-w-sm focus-within:border-copper focus-within:bg-paper transition-colors">
+            <div className="flex items-center gap-2 bg-cream border border-bark/15 px-3 rounded-xl w-full md:max-w-sm focus-within:border-copper focus-within:bg-paper transition-colors duration-150 ease-out motion-reduce:transition-none">
               <Search className="size-4 text-tan shrink-0" aria-hidden="true" />
               <input
                 type="text"
@@ -900,14 +900,14 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 placeholder="ค้นหาล็อต วันที่ หมายเหตุ หรือสินค้า"
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                className="min-h-11 bg-transparent outline-hidden w-full text-ink placeholder:text-muted/70 text-sm"
+                className="min-h-11 bg-transparent outline-hidden w-full text-ink placeholder:text-muted text-sm"
               />
               {historySearch && (
                 <button
                   type="button"
                   onClick={() => setHistorySearch('')}
                   aria-label="ล้างคำค้นหา"
-                  className="grid size-11 -mr-1.5 shrink-0 place-items-center rounded-xl text-muted hover:bg-panel hover:text-ink transition-colors"
+                  className="grid size-11 -mr-1.5 shrink-0 place-items-center rounded-xl text-muted hover:bg-panel hover:text-ink transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -917,7 +917,30 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
           {/* 1-Glance History Cards */}
           <div className="space-y-3">
-            {filteredBatches.length > 0 ? (
+            {loadingPurchase && data.purchaseBatches.length === 0 ? (
+              <div className="space-y-3" role="status" aria-live="polite">
+                <span className="sr-only">กำลังโหลดประวัติรับเข้า...</span>
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-paper border border-bark/10 rounded-2xl p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <div className="size-12 rounded-xl erp-shimmer shrink-0" />
+                      <div className="flex-1 min-w-0 space-y-2 py-0.5">
+                        <div className="h-4 w-28 rounded-lg erp-shimmer" />
+                        <div className="h-4 w-48 max-w-full rounded-lg erp-shimmer" />
+                        <div className="h-5 w-24 rounded-full erp-shimmer" />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 shrink-0 text-right">
+                      <div className="h-3 w-14 rounded erp-shimmer ml-auto" />
+                      <div className="h-5 w-20 rounded-lg erp-shimmer ml-auto" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredBatches.length > 0 ? (
               filteredBatches.map((batch) => {
                 const totalBatchQty = batch.items.reduce((sum, i) => sum + (Number.isFinite(Number(i.qty)) ? Number(i.qty) : 0), 0);
                 const itemsSum = batch.items.reduce((sum, i) => {
@@ -936,7 +959,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                     key={batch.id}
                     type="button"
                     onClick={() => setSelectedBatchId(batch.id)}
-                    className="w-full text-left bg-paper hover:bg-cream/70 active:bg-panel/40 border border-bark/10 hover:border-copper/35 rounded-2xl p-4 shadow-2xs transition-colors flex items-center justify-between gap-3"
+                    className="w-full text-left bg-paper hover:bg-cream/70 active:bg-panel/40 border border-bark/10 hover:border-copper/40 rounded-2xl p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)] hover:shadow-[0_2px_6px_rgba(54,36,15,0.08),0_8px_18px_rgba(54,36,15,0.04)] transition-[background-color,border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none flex items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3 min-w-0 flex-1">
                       {/* Leading Thumbnail or Warm PB Badge */}
@@ -960,7 +983,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             <Calendar className="size-3.5 text-copper shrink-0" aria-hidden="true" />
                             {batch.date}
                           </span>
-                          <span className="text-xs text-muted/80 font-mono tabular-nums">
+                          <span className="text-xs text-muted font-mono tabular-nums">
                             #{batch.id.slice(0, 5)}
                           </span>
                         </div>
@@ -971,7 +994,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             <span className="font-semibold">{firstItem.modelName}</span>
                             <span className="text-muted"> · {firstItem.variantColor}</span>
                             {extraItemsCount > 0 && (
-                              <span className="text-copper font-semibold text-xs"> +{extraItemsCount} รายการ</span>
+                              <span className="text-bark2 font-semibold text-xs"> +{extraItemsCount} รายการ</span>
                             )}
                           </p>
                         ) : batch.note ? (
@@ -1006,7 +1029,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 );
               })
             ) : historySearch.trim() ? (
-              <div className="bg-paper p-8 text-center border border-bark/10 rounded-2xl space-y-3 shadow-2xs">
+              <div className="bg-paper p-8 text-center border border-bark/10 rounded-2xl space-y-3 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)]">
                 <Search className="size-8 text-tan mx-auto" aria-hidden="true" />
                 <div className="space-y-1">
                   <h3 className="text-sm font-bold text-ink">ไม่พบล็อตรับเข้าที่ค้นหา</h3>
@@ -1015,13 +1038,13 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setHistorySearch('')}
-                  className="min-h-11 px-4 rounded-xl bg-panel hover:bg-sand/40 text-bark text-xs font-bold transition-colors"
+                  className="min-h-11 px-4 rounded-xl bg-panel hover:bg-sand/40 text-bark text-xs font-bold transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >
                   ล้างคำค้นหา
                 </button>
               </div>
             ) : (
-              <div className="bg-paper p-8 md:p-12 text-center border border-bark/10 rounded-2xl space-y-4 shadow-2xs">
+              <div className="bg-paper p-8 md:p-12 text-center border border-bark/10 rounded-2xl space-y-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)]">
                 <div className="mx-auto size-14 rounded-2xl bg-panel text-copper flex items-center justify-center">
                   <Truck className="size-7" aria-hidden="true" />
                 </div>
@@ -1032,7 +1055,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleStartAdding()}
-                  className="inline-flex items-center justify-center gap-1.5 bg-copper hover:bg-caramel text-white text-sm font-semibold min-h-11 px-5 rounded-xl transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 bg-copper hover:bg-caramel text-white text-sm font-semibold min-h-11 px-5 rounded-xl transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >
                   <Plus className="size-4" aria-hidden="true" />
                   <span>บันทึกรับสินค้าล็อตแรก</span>
@@ -1042,7 +1065,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           </div>
 
           {/* Pagination Footer */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-muted bg-paper border border-bark/10 rounded-2xl p-4 shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-muted bg-paper border border-bark/10 rounded-2xl p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_rgba(54,36,15,0.03)]">
             <span className="tabular-nums">
               แสดง <strong className="text-ink">{data.purchaseBatches.length.toLocaleString('th-TH')}</strong> จาก{' '}
               <strong className="text-ink">{purchaseTotalCount.toLocaleString('th-TH')}</strong> ล็อตรับเข้า
@@ -1052,7 +1075,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 type="button"
                 onClick={() => void loadMorePurchaseBatches()}
                 disabled={loadingPurchase}
-                className="w-full sm:w-auto min-h-11 px-4 rounded-xl bg-bark hover:bg-bark2 disabled:opacity-50 text-paper text-xs font-bold transition-colors"
+                className="w-full sm:w-auto sm:min-w-[11.5rem] min-h-11 px-4 rounded-xl bg-bark hover:bg-bark2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-bark text-paper text-xs font-bold transition-colors duration-150 ease-out motion-reduce:transition-none"
               >
                 {loadingPurchase ? 'กำลังโหลด...' : 'โหลดประวัติรับเข้าเพิ่มเติม'}
               </button>
@@ -1091,7 +1114,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedBatchId(null)}
-                className="w-full sm:w-auto min-h-11 px-5 rounded-xl bg-bark hover:bg-bark2 text-paper text-sm font-semibold transition-colors"
+                className="w-full sm:w-auto min-h-11 px-5 rounded-xl bg-bark hover:bg-bark2 text-paper text-sm font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none"
               >
                 ปิดหน้าต่าง
               </button>
@@ -1134,7 +1157,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               </div>
               <div className="p-3 bg-panel border border-copper/25 rounded-xl">
                 <span className="block text-xs font-semibold text-bark mb-1">ค่าใช้จ่ายเฉลี่ย/ชิ้น</span>
-                <span className="font-bold text-copper text-sm tabular-nums">
+                <span className="font-bold text-bark text-sm tabular-nums">
                   {hideFinancials
                     ? MASKED_AMOUNT
                     : `฿${selectedBatchMetrics.overheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}/ชิ้น`}
@@ -1169,7 +1192,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                               setPreviewTitle(`${display.brandName} ${display.modelName}`);
                             }}
                             aria-label={`ขยายรูป ${display.brandName} ${display.modelName}`}
-                            className="size-12 rounded-xl overflow-hidden border border-bark/15 bg-paper shrink-0 cursor-zoom-in hover:border-copper transition-colors"
+                            className="size-12 rounded-lg overflow-hidden border border-bark/15 bg-paper shrink-0 cursor-zoom-in hover:border-copper transition-colors duration-150 ease-out motion-reduce:transition-none"
                           >
                             <img
                               src={display.image}
@@ -1179,7 +1202,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             />
                           </button>
                         ) : (
-                          <div className="size-12 rounded-xl bg-panel border border-bark/10 flex items-center justify-center shrink-0 text-tan">
+                          <div className="size-12 rounded-lg bg-panel border border-bark/10 flex items-center justify-center shrink-0 text-tan">
                             <ImageIcon className="size-5" aria-hidden="true" />
                           </div>
                         )}
@@ -1214,7 +1237,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                         </div>
                         <div className="text-right">
                           <span className="block text-xs text-muted">ทุนรวมค่าส่ง</span>
-                          <span className="text-sm font-bold text-copper">
+                          <span className="text-sm font-bold text-bark">
                             {formatHistoryMoney(loadedUnitCost, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         </div>

@@ -152,7 +152,7 @@ function CustomerPicker({
     try {
       await onUpdateCustomer(customerId, { ...editDraft, name: trimmedName });
       setEditingCustomerId(null);
-      alert('อัปเดตข้อมูลลูกค้าเรียบร้อยแล้ว');
+      alert('อัปเดตข้อมูลลูกค้าแล้ว');
     } catch (err: any) {
       alert(`แก้ไขข้อมูลลูกค้าไม่สำเร็จ: ${err.message || err}`);
     } finally {
@@ -168,7 +168,7 @@ function CustomerPicker({
         onClick={open}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-bark/15 bg-cream px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-copper hover:bg-paper"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-bark/15 bg-cream px-3 py-2 text-left text-sm font-medium text-ink transition-colors duration-150 ease-out hover:border-copper hover:bg-paper"
       >
         <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
         <span className="truncate">
@@ -199,7 +199,7 @@ function CustomerPicker({
           </div>
         }
       >
-        <ul className="divide-y divide-bark/10 rounded-2xl border border-bark/10 bg-paper">
+        <ul className="divide-y divide-bark/10 overscroll-contain rounded-2xl border border-bark/10 bg-paper">
             <li>
               <button
                 type="button"
@@ -259,7 +259,7 @@ function CustomerPicker({
                         type="button"
                         disabled={savingEdit}
                         onClick={() => void saveEdit(c.id)}
-                        className="min-h-11 rounded-xl bg-copper px-4 text-xs font-bold text-white hover:bg-caramel disabled:opacity-50"
+                        className="min-h-11 min-w-24 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {savingEdit ? 'กำลังบันทึก...' : 'บันทึก'}
                       </button>
@@ -557,19 +557,19 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         ...(markDispatched ? { status: 'dispatched' as const } : {})
       });
       setEditingDeliveryOrderId(null);
-      alert(markDispatched ? 'บันทึกข้อมูลจัดส่งและเปลี่ยนสถานะเป็นส่งแล้วเรียบร้อย' : 'อัปเดตข้อมูลจัดส่งเรียบร้อยแล้ว');
+      alert(markDispatched ? 'บันทึกข้อมูลจัดส่งและเปลี่ยนสถานะเป็นส่งแล้ว' : 'บันทึกข้อมูลจัดส่งแล้ว');
     } catch (err: any) {
-      alert(`อัปเดตข้อมูลจัดส่งไม่สำเร็จ: ${err.message || err}`);
+      alert(`บันทึกข้อมูลจัดส่งไม่สำเร็จ: ${err.message || err}`);
     } finally {
       setSavingDelivery(false);
     }
   };
 
   const STATUS_LABELS: Record<OrderStatus, string> = {
-    pending: 'รอโอนเงิน',
-    confirmed: 'ยืนยันแล้ว',
-    shipped: 'ส่งของแล้ว',
-    delivered: 'ส่งถึงมือแล้ว'
+    pending: 'รอยืนยัน',
+    confirmed: 'รอส่ง',
+    shipped: 'ส่งแล้ว',
+    delivered: 'ส่งสำเร็จ'
   };
 
   const handleQuickStatusChange = async (orderId: string, nextStatus: OrderStatus) => {
@@ -577,15 +577,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     const ok = await confirm({
       title: 'เปลี่ยนสถานะออเดอร์',
       message: `ยืนยันเปลี่ยนสถานะออเดอร์เป็น "${STATUS_LABELS[nextStatus]}" ใช่หรือไม่?`,
-      confirmLabel: STATUS_LABELS[nextStatus]
+      confirmLabel: `เปลี่ยนเป็น${STATUS_LABELS[nextStatus]}`
     });
     if (!ok) return;
     setUpdatingStatusOrderId(orderId);
     try {
       await updateOrderStatus(orderId, nextStatus);
-      alert(`อัปเดตสถานะเป็น "${STATUS_LABELS[nextStatus]}" เรียบร้อยแล้ว`);
+      alert(`เปลี่ยนสถานะเป็น "${STATUS_LABELS[nextStatus]}" แล้ว`);
     } catch (err: any) {
-      alert(`อัปเดตสถานะไม่สำเร็จ: ${err.message || err}`);
+      alert(`เปลี่ยนสถานะไม่สำเร็จ: ${err.message || err}`);
     } finally {
       setUpdatingStatusOrderId(null);
     }
@@ -604,7 +604,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       if (selectedOrderId === order.id) {
         closeOrderDetail();
       }
-      alert('ลบออเดอร์และคืนสต็อกเรียบร้อยแล้ว');
+      alert('ลบออเดอร์และคืนสต็อกแล้ว');
     } catch (err: any) {
       alert(`ลบออเดอร์ไม่สำเร็จ: ${err.message || err}`);
     }
@@ -824,10 +824,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
       if (editingOrderId) {
         await updateOrder(editingOrderId, payload);
-        alert('แก้ไขออเดอร์และปรับสต็อกเรียบร้อยแล้ว!');
+        alert('บันทึกการแก้ไขออเดอร์และปรับสต็อกแล้ว');
       } else {
         await createOrder(payload);
-        alert('สร้างออเดอร์และตัดสต็อกเรียบร้อยแล้ว!');
+        alert('บันทึกออเดอร์และตัดสต็อกแล้ว');
       }
       closeOrderForm();
     } catch (err: any) {
@@ -959,9 +959,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const statusClassMap: Record<OrderStatus, string> = {
     pending: 'bg-panel text-muted border border-bark/15',
-    confirmed: 'bg-caramel/15 text-copper border border-caramel/35',
-    shipped: 'bg-copper/15 text-bark border border-copper/35',
-    delivered: 'bg-moss/20 text-bark border border-moss/45'
+    confirmed: 'bg-caramel/20 text-bark border border-caramel/45',
+    shipped: 'bg-copper/20 text-bark border border-copper/45',
+    delivered: 'bg-moss/25 text-bark border border-moss/50'
   };
 
   const statusTextMap: Record<OrderStatus, string> = {
@@ -1058,7 +1058,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               type="button"
               onClick={() => void handleStartAdding()}
               disabled={openingForm || loadingProducts}
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-caramel disabled:opacity-60 sm:w-auto"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(54,36,15,0.12)] transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-36"
               id="start-order-btn"
             >
               <Plus className="size-4.5" aria-hidden="true" />
@@ -1075,7 +1075,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               type="button"
               onClick={closeOrderForm}
               disabled={savingOrder}
-              className="min-h-11 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-semibold text-ink transition-colors hover:bg-bark/10 disabled:opacity-50"
+              className="min-h-11 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-semibold text-ink transition-colors duration-150 ease-out hover:bg-bark/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
               กลับไปที่ออเดอร์
             </button>
@@ -1089,13 +1089,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-5 pb-4 lg:grid-cols-3">
 
             {/* Left Column: Meta info */}
-            <div className="min-w-0 space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs sm:p-5 lg:col-span-1">
+            <div className="min-w-0 space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] sm:p-5 lg:col-span-1">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bark/10 pb-3">
                 <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
                   <ShoppingBag className="size-4.5 text-copper" aria-hidden="true" /> ข้อมูลการสั่งซื้อ
                 </h2>
                 {editingOrderId && (
-                  <span className="rounded-full border border-copper/30 bg-panel px-2.5 py-0.5 font-mono text-xs font-bold text-copper tabular-nums">
+                  <span className="rounded-full border border-copper/35 bg-panel px-2.5 py-0.5 font-mono text-xs font-bold text-bark tabular-nums">
                     กำลังแก้ไข #{editingOrderId.replace('ord-', '').slice(0, 8)}
                   </span>
                 )}
@@ -1184,7 +1184,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       type="button"
                       onClick={handleSaveCustomer}
                       disabled={savingCustomer}
-                      className="min-h-11 w-full rounded-xl bg-copper text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                      className="min-h-11 w-full rounded-xl bg-copper text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {savingCustomer ? 'กำลังบันทึกลูกค้า...' : 'บันทึกลูกค้าใหม่'}
                     </button>
@@ -1248,7 +1248,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               {/* Shipping fees (Conditional on deliveryType === 'shipping') */}
               {deliveryType === 'shipping' && (
                 <div className="space-y-3 rounded-xl border border-bark/10 bg-cream p-3.5" id="shipping-fee-inputs-block">
-                  <span className="flex items-center gap-1.5 border-b border-bark/10 pb-2 text-xs font-bold text-copper">
+                  <span className="flex items-center gap-1.5 border-b border-bark/10 pb-2 text-xs font-bold text-bark">
                     <Truck className="size-4 text-copper" aria-hidden="true" /> รายละเอียดค่าจัดส่งพัสดุ
                   </span>
                   <div className="space-y-3">
@@ -1298,7 +1298,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                             type="button"
                             disabled={shippingFee <= 0 || shippingCost === shippingFee}
                             onClick={() => setShippingCost(shippingFee)}
-                            className="min-h-11 shrink-0 rounded-xl border border-copper/35 bg-panel px-3 text-xs font-bold text-bark transition-colors hover:bg-bark/10 disabled:opacity-45"
+                            className="min-h-11 shrink-0 rounded-xl border border-copper/35 bg-panel px-3 text-xs font-bold text-bark transition-colors duration-150 ease-out hover:bg-bark/10 disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             เท่าที่เก็บลูกค้า
                           </button>
@@ -1333,7 +1333,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
             {/* Right Column: Order Lines */}
             <div className="space-y-5 lg:col-span-2">
-              <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs sm:p-5">
+              <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] sm:p-5">
                 <div className="flex items-center justify-between border-b border-bark/10 pb-3">
                   <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
                     <Package className="size-4.5 text-copper" aria-hidden="true" />
@@ -1342,9 +1342,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <button
                     type="button"
                     onClick={handleAddItemRow}
-                    className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-xs font-bold text-copper transition-colors hover:bg-panel"
+                    className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-xs font-bold text-bark transition-colors duration-150 ease-out hover:bg-panel"
                   >
-                    <Plus className="size-4" aria-hidden="true" /> เพิ่มสินค้า
+                    <Plus className="size-4 text-copper" aria-hidden="true" /> เพิ่มสินค้า
                   </button>
                 </div>
 
@@ -1394,7 +1394,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                               <img
                                 src={currentImage}
                                 alt={`${currentBrand?.name || 'สินค้า'} ${currentModel?.name || ''}`}
-                                className="size-14 cursor-zoom-in rounded-xl border border-bark/15 object-cover shadow-xs transition-transform hover:scale-105 active:scale-95 md:size-16"
+                                className="size-14 cursor-zoom-in rounded-xl border border-bark/15 object-cover shadow-[0_1px_2px_rgba(54,36,15,0.08)] transition-transform duration-150 ease-out hover:scale-105 active:scale-95 motion-reduce:transform-none md:size-16"
                                 referrerPolicy="no-referrer"
                                 title="คลิกเพื่อขยายดูรูปภาพ"
                                 onClick={(e) => {
@@ -1438,7 +1438,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                   disabled={!Number.isFinite(item.qty) || item.qty <= 1}
                                   aria-label={'ลดจำนวน รายการที่ ' + (idx + 1)}
                                   onClick={() => handleUpdateItemRow(idx, 'qty', Math.max(1, (Number(item.qty) || 1) - 1))}
-                                  className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/15 bg-paper text-ink transition-colors hover:bg-panel disabled:opacity-35"
+                                  className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/15 bg-paper text-ink transition-colors duration-150 ease-out hover:bg-panel disabled:cursor-not-allowed disabled:opacity-35"
                                 >
                                   <Minus className="size-4" aria-hidden="true" />
                                 </button>
@@ -1466,7 +1466,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                   disabled={cannotIncrementQty}
                                   aria-label={'เพิ่มจำนวน รายการที่ ' + (idx + 1)}
                                   onClick={() => handleUpdateItemRow(idx, 'qty', Math.max(1, (Number(item.qty) || 0) + 1))}
-                                  className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/15 bg-paper text-ink transition-colors hover:bg-panel disabled:opacity-35"
+                                  className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/15 bg-paper text-ink transition-colors duration-150 ease-out hover:bg-panel disabled:cursor-not-allowed disabled:opacity-35"
                                 >
                                   <Plus className="size-4" aria-hidden="true" />
                                 </button>
@@ -1503,9 +1503,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                       return next;
                                     });
                                   }}
-                                  className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-copper transition-colors hover:bg-panel md:hidden"
+                                  className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-panel md:hidden"
                                 >
-                                  <Percent className="size-3.5" aria-hidden="true" /> + ลดราคาชิ้นนี้
+                                  <Percent className="size-3.5 text-copper" aria-hidden="true" /> + ลดราคาชิ้นนี้
                                 </button>
                               ) : (
                                 <span className="md:hidden" />
@@ -1514,7 +1514,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
                                 disabled={items.length === 1}
-                                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-clay/25 bg-paper px-3 text-xs font-semibold text-clay transition-colors hover:bg-clay/10 disabled:opacity-35 md:w-11 md:border-transparent md:bg-transparent md:px-0"
+                                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-clay/25 bg-paper px-3 text-xs font-semibold text-clay transition-colors duration-150 ease-out hover:bg-clay/10 disabled:cursor-not-allowed disabled:opacity-35 md:w-11 md:border-transparent md:bg-transparent md:px-0"
                                 title="ลบแถวสินค้า"
                               >
                                 <Trash2 className="size-4" aria-hidden="true" />
@@ -1567,9 +1567,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                       return next;
                                     });
                                   }}
-                                  className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-copper transition-colors hover:bg-panel"
+                                  className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-bark transition-colors duration-150 ease-out hover:bg-panel"
                                 >
-                                  <Percent className="size-3.5" aria-hidden="true" /> + ลดราคาชิ้นนี้
+                                  <Percent className="size-3.5 text-copper" aria-hidden="true" /> + ลดราคาชิ้นนี้
                                 </button>
                               </div>
                             )}
@@ -1589,7 +1589,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bark/10 pt-2.5 text-xs text-muted">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span>สต็อกที่ใช้ได้</span>
-                              <span className={`font-bold tabular-nums ${stockOnHand === 0 ? 'text-clay' : stockOnHand < item.qty ? 'text-copper' : 'text-ink'}`}>
+                              <span className={`font-bold tabular-nums ${stockOnHand === 0 || stockOnHand < item.qty ? 'text-clay' : 'text-ink'}`}>
                                 {stockOnHand.toLocaleString('th-TH')} ชิ้น
                               </span>
                               {error && (
@@ -1633,9 +1633,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddItemRow}
-                  className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-copper/50 bg-cream text-sm font-bold text-copper transition-colors hover:bg-panel"
+                  className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-copper/50 bg-cream text-sm font-bold text-bark transition-colors duration-150 ease-out hover:bg-panel"
                 >
-                  <Plus className="size-4" aria-hidden="true" /> เพิ่มสินค้าอีกรายการ
+                  <Plus className="size-4 text-copper" aria-hidden="true" /> เพิ่มสินค้าอีกรายการ
                 </button>
 
                 {/* ส่วนลดท้ายบิลเพิ่มเติม */}
@@ -1672,7 +1672,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           {/* Sticky Bottom Summary + Save Bar */}
           <div
             id="profit-preview"
-            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 space-y-3 rounded-2xl border border-bark2 bg-bark p-3.5 text-paper shadow-xl sm:p-4 md:bottom-4"
+            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 space-y-3 rounded-2xl border border-bark2 bg-bark p-3.5 text-paper shadow-[0_16px_36px_-12px_rgba(54,36,15,0.48)] sm:p-4 md:bottom-4"
           >
             {saveError && (
               <p
@@ -1694,7 +1694,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
                 <div className="hidden sm:block">
                   <p className="text-xs text-sand">ต้นทุนรวม</p>
-                  <p className="font-mono text-sm font-bold text-dune tabular-nums">
+                  <p className="font-mono text-sm font-bold text-sand tabular-nums">
                     {hideFinancials
                       ? MASKED_AMOUNT
                       : `฿${totalCost_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`}
@@ -1704,7 +1704,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 <div>
                   <p className="text-xs text-sand">ประมาณการกำไร</p>
                   {hideFinancials ? (
-                    <p className="font-mono text-base font-bold text-dune sm:text-lg tabular-nums">
+                    <p className="font-mono text-base font-bold text-sand sm:text-lg tabular-nums">
                       {MASKED_AMOUNT}
                     </p>
                   ) : totalProfit_สด < 0 ? (
@@ -1729,14 +1729,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   type="button"
                   onClick={closeOrderForm}
                   disabled={savingOrder}
-                  className="min-h-11 rounded-xl px-3.5 text-xs font-semibold text-sand transition-colors hover:bg-bark2 hover:text-paper disabled:opacity-50"
+                  className="min-h-11 rounded-xl px-3.5 text-xs font-semibold text-sand transition-colors duration-150 ease-out hover:bg-bark2 hover:text-paper disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={savingOrder || loadingProducts}
-                  className="flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-caramel disabled:opacity-50"
+                  className="flex min-h-11 min-w-36 items-center justify-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Check className="size-4" aria-hidden="true" />
                   {savingOrder
@@ -1750,7 +1750,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </div>
         </form>
       ) : needsCatalogSetup ? (
-        <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-xs md:p-10">
+        <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] md:p-10">
           <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-copper">
             <ShoppingBag className="size-6" aria-hidden="true" />
           </div>
@@ -1763,14 +1763,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('products')}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors hover:bg-caramel"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2"
           >
             <Plus className="size-4" aria-hidden="true" />
             ไปตั้งค่าสินค้า
           </button>
         </div>
       ) : needsStockSetup ? (
-        <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-xs md:p-10">
+        <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] md:p-10">
           <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-copper">
             <Truck className="size-6" aria-hidden="true" />
           </div>
@@ -1783,7 +1783,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('purchase')}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors hover:bg-caramel"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2"
           >
             <Plus className="size-4" aria-hidden="true" />
             รับสินค้าเข้าคลัง
@@ -1793,7 +1793,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         // ================== STATE: ORDERS HISTORY VIEW ==================
         <div className="space-y-4" id="orders-list-view">
           {/* Filters Bar */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-bark/10 bg-paper p-3.5 shadow-xs sm:p-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-bark/10 bg-paper p-3.5 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] sm:p-4 md:flex-row md:items-center md:justify-between">
             {/* Search */}
             <div className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-bark/15 bg-cream px-3 transition-colors focus-within:border-copper focus-within:bg-paper md:max-w-sm">
               <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
@@ -1855,7 +1855,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <div
                     key={skeletonIdx}
                     aria-hidden="true"
-                    className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs"
+                    className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -1903,7 +1903,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         openOrderDetail(order.id);
                       }
                     }}
-                    className="group cursor-pointer rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs transition-all hover:border-copper/45 hover:shadow-sm"
+                    className="group cursor-pointer rounded-2xl border border-bark/10 bg-paper p-4 shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] transition-[border-color,box-shadow,background-color] duration-150 ease-out hover:border-copper/45 hover:shadow-[0_2px_6px_rgba(54,36,15,0.07),0_10px_20px_-10px_rgba(54,36,15,0.14)]"
                   >
                     {/* Top Row: Customer Name + Status pill + Date */}
                     <div className="flex items-start justify-between gap-2">
@@ -1942,7 +1942,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           {itemSummaryText}
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                          <span className="font-mono text-muted/85 tabular-nums">
+                          <span className="font-mono text-muted tabular-nums">
                             {order.id.replace('ord-', '#')}
                           </span>
                           <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
@@ -1961,7 +1961,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       </div>
 
                       <ChevronRight
-                        className="hidden size-5 shrink-0 text-tan transition-transform group-hover:translate-x-0.5 group-hover:text-copper sm:block"
+                        className="hidden size-5 shrink-0 text-tan transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-copper motion-reduce:transform-none sm:block"
                         aria-hidden="true"
                       />
                     </div>
@@ -1995,7 +1995,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                             type="button"
                             disabled={updatingStatusOrderId === order.id}
                             onClick={() => void handleQuickStatusChange(order.id, 'confirmed')}
-                            className="min-h-11 rounded-xl bg-bark px-4 text-xs font-bold text-paper transition-colors hover:bg-bark2 disabled:opacity-50"
+                            className="min-h-11 min-w-28 rounded-xl bg-bark px-4 text-xs font-bold text-paper transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ยืนยันโอน'}
                           </button>
@@ -2004,7 +2004,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openOrderDetailForDispatch(order.id)}
-                            className="flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors hover:bg-caramel"
+                            className="flex min-h-11 min-w-28 items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2"
                           >
                             <Truck className="size-4" aria-hidden="true" />
                             {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับ/ส่ง'}
@@ -2015,13 +2015,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                             type="button"
                             disabled={updatingStatusOrderId === order.id}
                             onClick={() => void handleQuickStatusChange(order.id, 'delivered')}
-                            className="min-h-11 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                            className="min-h-11 min-w-28 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ถึงมือแล้ว'}
                           </button>
                         )}
                         {order.status === 'delivered' && (
-                          <span className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-moss/45 bg-moss/15 px-3.5 text-xs font-bold text-bark">
+                          <span className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-moss/50 bg-moss/20 px-3.5 text-xs font-bold text-bark">
                             <Check className="size-4" aria-hidden="true" /> ส่งสำเร็จ
                           </span>
                         )}
@@ -2031,15 +2031,30 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 );
               })
             ) : (
-              <div className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-8 text-center md:p-12">
+              <div className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-[0_1px_2px_rgba(54,36,15,0.05),0_4px_12px_-6px_rgba(54,36,15,0.08)] md:p-12">
                 <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-tan">
                   <ShoppingBag className="size-6" aria-hidden="true" />
                 </div>
                 {setupProgress.hasSalesActivity || hasActiveOrderFilter ? (
-                  <div>
-                    <h2 className="text-base font-bold text-ink">ไม่พบออเดอร์ตามตัวกรอง</h2>
-                    <p className="mt-1 text-sm text-muted">ลองเปลี่ยนสถานะหรือคำค้นหาเพื่อดูบิลอื่น</p>
-                  </div>
+                  <>
+                    <div>
+                      <h2 className="text-base font-bold text-ink">ไม่พบออเดอร์ตามตัวกรอง</h2>
+                      <p className="mt-1 text-sm text-muted">ลองเปลี่ยนสถานะหรือคำค้นหาเพื่อดูบิลอื่น</p>
+                    </div>
+                    {hasActiveOrderFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchDraft('');
+                          setOrderFilters({ status: 'all', search: '' });
+                        }}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-bold text-ink transition-colors duration-150 ease-out hover:bg-bark/10"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                        ล้างตัวกรองทั้งหมด
+                      </button>
+                    )}
+                  </>
                 ) : (
                   <>
                     <div>
@@ -2051,7 +2066,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleStartAdding()}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors hover:bg-caramel"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2"
                     >
                       <Plus className="size-4" aria-hidden="true" />
                       เปิดบิลขายแรก
@@ -2063,7 +2078,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </div>
 
           {/* Pagination Footer */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-bark/10 bg-paper p-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-bark/10 bg-paper p-4 text-xs text-muted shadow-[0_1px_2px_rgba(54,36,15,0.04)] sm:flex-row sm:items-center sm:justify-between">
             <span className="tabular-nums">
               แสดง {visibleOrders.length.toLocaleString('th-TH')} จาก {ordersTotalCount.toLocaleString('th-TH')} บิล
             </span>
@@ -2072,7 +2087,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 type="button"
                 onClick={() => void loadMoreOrders()}
                 disabled={loadingOrders}
-                className="min-h-11 self-start rounded-xl bg-bark px-4 text-xs font-bold text-paper transition-colors hover:bg-bark2 disabled:opacity-50 sm:self-auto"
+                className="min-h-11 self-start rounded-xl bg-bark px-4 text-xs font-bold text-paper transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
               >
                 {loadingOrders ? 'กำลังโหลด...' : 'โหลดออเดอร์เพิ่มเติม'}
               </button>
@@ -2105,9 +2120,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   type="button"
                   disabled={updatingStatusOrderId === selectedOrder.id}
                   onClick={() => void handleQuickStatusChange(selectedOrder.id, 'confirmed')}
-                  className="min-h-11 w-full rounded-xl bg-bark px-4 text-sm font-bold text-paper transition-colors hover:bg-bark2 disabled:opacity-50"
+                  className="min-h-11 w-full rounded-xl bg-bark px-4 text-sm font-bold text-paper transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ยืนยันการโอนเงินแล้ว'}
+                  {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ยืนยันโอนเงินแล้ว'}
                 </button>
               )}
 
@@ -2121,7 +2136,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         deliverySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       }, 80);
                     }}
-                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-sm font-bold text-white transition-colors hover:bg-caramel"
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2"
                   >
                     <Truck className="size-4" aria-hidden="true" />
                     {selectedOrder.delivery_type === 'shipping' ? 'ใส่เลขพัสดุ & ส่งแล้ว' : 'นัดรับ & ส่งแล้ว'}
@@ -2130,7 +2145,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     type="button"
                     disabled={updatingStatusOrderId === selectedOrder.id}
                     onClick={() => void handleQuickStatusChange(selectedOrder.id, 'shipped')}
-                    className="min-h-11 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-bold text-ink transition-colors hover:bg-bark/10 disabled:opacity-50"
+                    className="min-h-11 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-bold text-ink transition-colors duration-150 ease-out hover:bg-bark/10 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ส่งแล้วเลย'}
                   </button>
@@ -2142,9 +2157,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   type="button"
                   disabled={updatingStatusOrderId === selectedOrder.id}
                   onClick={() => void handleQuickStatusChange(selectedOrder.id, 'delivered')}
-                  className="min-h-11 w-full rounded-xl bg-copper px-4 text-sm font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                  className="min-h-11 w-full rounded-xl bg-copper px-4 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ยืนยัน: ของส่งถึงมือแล้ว'}
+                  {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ยืนยันส่งสำเร็จ'}
                 </button>
               )}
 
@@ -2222,7 +2237,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                               isCurrent
                                 ? 'font-bold text-ink'
                                 : isCompleted
-                                  ? 'font-semibold text-copper'
+                                  ? 'font-semibold text-ink'
                                   : 'font-medium text-muted'
                             }`}
                           >
@@ -2407,7 +2422,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <button
                     type="button"
                     onClick={() => startEditDelivery(selectedOrder.id)}
-                    className="min-h-11 rounded-xl px-3 text-xs font-bold text-copper transition-colors hover:bg-panel"
+                    className="min-h-11 rounded-xl border border-bark/15 bg-cream px-3 text-xs font-bold text-bark transition-colors duration-150 ease-out hover:bg-panel"
                   >
                     แก้ไข
                   </button>
@@ -2453,7 +2468,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         type="button"
                         disabled={savingDelivery}
                         onClick={() => void handleSaveDeliveryInfo(selectedOrder.id, true)}
-                        className="min-h-11 w-full rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                        className="min-h-11 w-full rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {savingDelivery ? 'กำลังบันทึก...' : 'บันทึก & เปลี่ยนเป็นส่งแล้ว'}
                       </button>
@@ -2461,7 +2476,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingDeliveryOrderId(null)}
-                          className="min-h-11 rounded-xl border border-bark/15 bg-paper px-3 text-xs font-semibold text-muted hover:bg-panel hover:text-ink"
+                          className="min-h-11 rounded-xl border border-bark/15 bg-paper px-3 text-xs font-semibold text-muted transition-colors duration-150 ease-out hover:bg-panel hover:text-ink"
                         >
                           ยกเลิก
                         </button>
@@ -2469,7 +2484,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           type="button"
                           disabled={savingDelivery}
                           onClick={() => void handleSaveDeliveryInfo(selectedOrder.id, false)}
-                          className="min-h-11 rounded-xl border border-bark/15 bg-panel px-3 text-xs font-bold text-ink transition-colors hover:bg-bark/10 disabled:opacity-50"
+                          className="min-h-11 rounded-xl border border-bark/15 bg-panel px-3 text-xs font-bold text-ink transition-colors duration-150 ease-out hover:bg-bark/10 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {savingDelivery ? 'กำลังบันทึก...' : 'บันทึกข้อมูลอย่างเดียว'}
                         </button>
@@ -2480,7 +2495,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingDeliveryOrderId(null)}
-                        className="min-h-11 rounded-xl border border-bark/15 bg-paper px-4 text-xs font-semibold text-muted hover:bg-panel hover:text-ink"
+                        className="min-h-11 rounded-xl border border-bark/15 bg-paper px-4 text-xs font-semibold text-muted transition-colors duration-150 ease-out hover:bg-panel hover:text-ink"
                       >
                         ยกเลิก
                       </button>
@@ -2488,7 +2503,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         type="button"
                         disabled={savingDelivery}
                         onClick={() => void handleSaveDeliveryInfo(selectedOrder.id, false)}
-                        className="min-h-11 rounded-xl bg-copper px-5 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                        className="min-h-11 rounded-xl bg-copper px-5 text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {savingDelivery ? 'กำลังบันทึก...' : 'บันทึกข้อมูลจัดส่ง'}
                       </button>

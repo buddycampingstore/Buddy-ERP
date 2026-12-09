@@ -68,7 +68,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   if (!isSupabaseConfigured) {
     return (
       <div className="erp flex min-h-dvh items-center justify-center bg-cream p-6 font-sans text-ink">
-        <div className="w-full max-w-md space-y-3 rounded-3xl border border-copper/25 bg-paper p-6 shadow-sm">
+        <div className="w-full max-w-md space-y-3 rounded-3xl border border-copper/25 bg-paper p-6 shadow-[0_1px_2px_rgba(54,36,15,0.06),0_12px_28px_-16px_rgba(54,36,15,0.14)]">
           <h1 className="text-lg font-bold text-ink">Supabase ยังไม่ได้ตั้งค่า</h1>
           <p className="text-sm leading-relaxed text-muted">
             กรุณาเพิ่ม `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY` ใน local `.env` และ Vercel Environment Variables
@@ -80,8 +80,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="erp flex min-h-dvh items-center justify-center bg-cream p-6 font-sans text-sm font-semibold text-muted">
-        กำลังตรวจสอบสถานะเข้าสู่ระบบ...
+      <div className="erp flex min-h-dvh items-center justify-center bg-cream p-6 font-sans text-ink">
+        <div
+          role="status"
+          className="w-full max-w-sm space-y-4 rounded-3xl border border-bark/12 bg-paper p-6 shadow-[0_1px_2px_rgba(54,36,15,0.06)]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="erp-shimmer size-11 shrink-0 rounded-2xl" />
+            <div className="flex-1 space-y-2">
+              <div className="erp-shimmer h-4 w-32 rounded-md" />
+              <div className="erp-shimmer h-3.5 w-44 rounded-md" />
+            </div>
+          </div>
+          <p className="text-xs font-medium text-muted">กำลังตรวจสอบสถานะเข้าสู่ระบบ…</p>
+        </div>
       </div>
     );
   }
@@ -91,10 +103,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       <div className="erp flex min-h-dvh items-center justify-center bg-cream p-5 font-sans text-ink">
         <form
           onSubmit={handleLogin}
-          className="w-full max-w-sm space-y-5 rounded-3xl border border-bark/12 bg-paper p-6 shadow-sm sm:p-7"
+          className="w-full max-w-sm space-y-5 rounded-3xl border border-bark/12 bg-paper p-6 shadow-[0_1px_2px_rgba(54,36,15,0.06),0_12px_28px_-16px_rgba(54,36,15,0.16)] sm:p-7"
         >
           <div className="space-y-3">
-            <div className="flex size-12 items-center justify-center overflow-hidden rounded-2xl border border-bark/12 bg-panel shadow-xs">
+            <div className="flex size-12 items-center justify-center overflow-hidden rounded-2xl border border-bark/12 bg-panel shadow-[0_1px_2px_rgba(54,36,15,0.06)]">
               <img
                 src={logoImg}
                 alt="Buddy ERP Logo"
@@ -114,10 +126,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               <input
                 type="email"
                 required
+                disabled={submitting}
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-copper"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-65"
               />
             </label>
             <label className="block text-sm font-semibold text-ink">
@@ -125,10 +138,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               <input
                 type="password"
                 required
+                disabled={submitting}
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-copper"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-65"
               />
             </label>
           </div>
@@ -145,10 +159,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           <button
             type="submit"
             disabled={submitting}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-copper px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-bark2 disabled:bg-bark/25"
+            aria-busy={submitting}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-copper px-4 py-3 text-sm font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <LogIn className="size-4" aria-hidden="true" />
-            <span>{submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}</span>
+            <LogIn className="size-4 shrink-0" aria-hidden="true" />
+            <span>{submitting ? 'กำลังเข้าสู่ระบบ…' : 'เข้าสู่ระบบ'}</span>
           </button>
         </form>
       </div>

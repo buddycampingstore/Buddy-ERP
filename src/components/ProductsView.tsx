@@ -74,7 +74,7 @@ const getStockBadgeStyle = (qty: number) => {
     return {
       label: 'หมดสต็อก',
       compactLabel: 'หมด',
-      className: 'bg-clay/12 text-clay border-clay/25',
+      className: 'bg-clay/12 text-[#964220] border-clay/30',
       dotClass: 'bg-clay'
     };
   }
@@ -791,15 +791,15 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       {/* Unified Catalog Layout */}
       <div className="space-y-4" id="variants-layout">
         {/* Search bar */}
-        <div className="bg-paper px-4 py-1 rounded-2xl border border-bark/12 flex items-center gap-3 focus-within:border-copper focus-within:ring-2 focus-within:ring-copper/15 transition-all">
-          <Search className="w-5 h-5 text-tan shrink-0" />
+        <div className="bg-paper px-4 py-1 rounded-2xl border border-bark/12 shadow-[0_1px_2px_rgba(54,36,15,0.06)] flex items-center gap-3 focus-within:border-copper focus-within:ring-2 focus-within:ring-copper/15 transition-colors duration-150 ease-out">
+          <Search className="w-5 h-5 text-tan shrink-0" aria-hidden="true" />
           <input
             type="text"
             aria-label="ค้นหาสินค้า"
             placeholder="ค้นหาแบรนด์ รุ่น หรือสี"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="min-h-11 text-sm text-ink outline-hidden w-full placeholder:text-muted/70 bg-transparent"
+            className="min-h-11 text-sm text-ink outline-hidden w-full placeholder:text-muted bg-transparent"
             id="variants-search-input"
           />
           {searchQuery && (
@@ -807,7 +807,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="ล้างคำค้นหา"
-              className="grid size-11 -mr-2 shrink-0 place-items-center rounded-xl text-muted hover:bg-panel hover:text-ink transition-colors"
+              className="grid size-11 -mr-2 shrink-0 place-items-center rounded-xl text-muted hover:bg-panel hover:text-ink transition-colors duration-150 ease-out"
             >
               <X className="w-4 h-4" />
             </button>
@@ -816,7 +816,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
         {/* Brand & Stock Quick Filters */}
         <div
-          className="bg-paper p-4 rounded-2xl border border-bark/10 space-y-3.5"
+          className="bg-paper p-4 rounded-2xl border border-bark/10 shadow-[0_1px_2px_rgba(54,36,15,0.06)] space-y-3.5"
           id="brand-filters-container"
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
@@ -850,10 +850,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 type="button"
                 aria-pressed={stockFilter === 'out'}
                 onClick={() => setStockFilter(stockFilter === 'out' ? 'all' : 'out')}
-                className={`min-h-11 px-3.5 rounded-full text-xs font-semibold tabular-nums transition-colors border ${
+                className={`min-h-11 px-3.5 rounded-full text-xs font-semibold tabular-nums transition-colors duration-150 ease-out border ${
                   stockFilter === 'out'
                     ? 'bg-clay text-white border-clay shadow-xs'
-                    : 'bg-clay/10 text-clay border-clay/25 hover:bg-clay/15'
+                    : 'bg-clay/10 text-[#964220] border-clay/30 hover:bg-clay/15'
                 }`}
               >
                 หมดสต็อก ({outOfStockCount})
@@ -919,9 +919,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openModelForm(brandGroup.brandId)}
-                        className="min-h-11 text-xs font-semibold text-copper hover:bg-copper/15 bg-copper/10 border border-copper/25 rounded-xl px-3 flex items-center gap-1 transition-colors"
+                        className="min-h-11 text-xs font-semibold text-[#7d5228] hover:bg-copper/15 bg-copper/10 border border-copper/25 rounded-xl px-3 flex items-center gap-1 transition-colors duration-150 ease-out"
                       >
-                        <Plus className="w-3.5 h-3.5" /> เพิ่มรุ่น
+                        <Plus className="w-3.5 h-3.5 text-copper" aria-hidden="true" /> เพิ่มรุ่น
                       </button>
                       <button
                         type="button"
@@ -958,7 +958,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       return (
                         <div
                           key={group.modelId}
-                          className="bg-paper rounded-2xl border border-bark/10 overflow-hidden shadow-xs"
+                          className="bg-paper rounded-2xl border border-bark/10 overflow-hidden shadow-[0_1px_2px_rgba(54,36,15,0.06)] hover:border-bark/18 transition-colors duration-150 ease-out"
                           id={`model-group-${group.modelId}`}
                         >
                           {/* Warm Model Header */}
@@ -997,7 +997,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                 </div>
                                 <p className="text-xs text-muted mt-1 flex items-center gap-1.5 tabular-nums">
                                   <span>ตัวเลือกสีทั้งหมด</span>
-                                  <span className="font-semibold text-copper bg-copper/10 px-2 py-0.5 rounded-md">
+                                  <span className="font-semibold text-[#7d5228] bg-copper/10 px-2 py-0.5 rounded-md">
                                     {group.variants.length} สี
                                   </span>
                                 </p>
@@ -1038,9 +1038,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => openVariantForm(group.modelId)}
-                                  className="min-h-11 text-xs font-semibold text-copper hover:bg-copper/15 bg-copper/10 border border-copper/25 rounded-xl px-3 flex items-center gap-1 transition-colors"
+                                  className="min-h-11 text-xs font-semibold text-[#7d5228] hover:bg-copper/15 bg-copper/10 border border-copper/25 rounded-xl px-3 flex items-center gap-1 transition-colors duration-150 ease-out"
                                 >
-                                  <Plus className="w-4 h-4" /> เพิ่มสี
+                                  <Plus className="w-4 h-4 text-copper" aria-hidden="true" /> เพิ่มสี
                                 </button>
                                 <button
                                   type="button"
@@ -1130,7 +1130,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                                   <span className={`w-4 h-4 rounded-full shadow-inner ${getDynamicColorStyles(v.color)}`} />
                                                 </div>
                                               )}
-                                              <span className="group-hover:text-copper transition-colors">{v.color}</span>
+                                              <span className="group-hover:text-[#7d5228] transition-colors duration-150 ease-out">{v.color}</span>
                                             </div>
                                           </td>
                                           <td className="py-3 px-4 text-right">
@@ -1166,10 +1166,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                               <button
                                                 type="button"
                                                 onClick={() => handleConfirmDeleteVariant(v.id, v.color, `${v.brandName} ${v.modelName}`)}
-                                                className="min-h-11 px-2.5 text-clay/80 hover:text-clay hover:bg-clay/10 rounded-xl transition-colors cursor-pointer flex items-center gap-1 text-xs font-semibold"
+                                                className="min-h-11 px-2.5 text-clay hover:bg-clay/10 rounded-xl transition-colors duration-150 ease-out cursor-pointer flex items-center gap-1 text-xs font-semibold"
                                                 title="ซ่อนสีนี้"
                                               >
-                                                <Trash2 className="w-3.5 h-3.5" /> <span>ซ่อน</span>
+                                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> <span>ซ่อน</span>
                                               </button>
                                             </div>
                                           </td>
@@ -1190,7 +1190,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                       key={v.id}
                                       type="button"
                                       onClick={() => setDetailVariantId(v.id)}
-                                      className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-cream/80 active:bg-panel/60 transition-colors min-h-[72px]"
+                                      className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-cream/80 active:bg-panel/80 transition-colors duration-150 ease-out min-h-[72px]"
                                     >
                                       {/* Thumbnail or color swatch */}
                                       {thumb ? (
@@ -1254,9 +1254,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openVariantForm(group.modelId)}
-                                className="min-h-11 px-3.5 rounded-xl bg-copper/10 hover:bg-copper/15 text-copper border border-copper/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                                className="min-h-11 px-3.5 rounded-xl bg-copper/10 hover:bg-copper/15 text-[#7d5228] border border-copper/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors duration-150 ease-out"
                               >
-                                <Plus className="w-4 h-4" /> เพิ่มสีให้รุ่นนี้
+                                <Plus className="w-4 h-4 text-copper" aria-hidden="true" /> เพิ่มสีให้รุ่นนี้
                               </button>
                             </div>
                           )}
@@ -1273,9 +1273,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openModelForm(brandGroup.brandId)}
-                        className="min-h-11 px-4 rounded-xl bg-copper/10 hover:bg-copper/15 text-copper border border-copper/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                        className="min-h-11 px-4 rounded-xl bg-copper/10 hover:bg-copper/15 text-[#7d5228] border border-copper/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors duration-150 ease-out"
                       >
-                        <Plus className="w-4 h-4" /> เพิ่มรุ่นให้ {brandGroup.brandName}
+                        <Plus className="w-4 h-4 text-copper" aria-hidden="true" /> เพิ่มรุ่นให้ {brandGroup.brandName}
                       </button>
                     )}
                   </div>
@@ -1283,7 +1283,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </div>
             ))
           ) : (
-            <div className="bg-paper rounded-2xl border border-bark/10 p-8 text-center text-sm">
+            <div className="bg-paper rounded-2xl border border-bark/10 shadow-[0_1px_2px_rgba(54,36,15,0.06)] p-8 text-center text-sm">
               {!hasActiveFilters && activeBrands.length === 0 ? (
                 <div className="max-w-sm mx-auto space-y-3">
                   <Package className="w-10 h-10 text-tan mx-auto" />
@@ -1327,7 +1327,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           )}
 
           {/* Total Global Summary Bar */}
-          <div className="bg-bark text-paper p-4 sm:px-5 rounded-2xl border border-bark2 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center text-sm gap-2.5">
+          <div className="bg-bark text-paper p-4 sm:px-5 rounded-2xl border border-bark2 shadow-[0_10px_24px_-14px_rgba(54,36,15,0.45)] flex flex-col sm:flex-row justify-between items-start sm:items-center text-sm gap-2.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
               <span>
                 พบ <strong className="text-moss font-bold">{visibleVariants.length.toLocaleString('th-TH')}</strong> รายการสี
@@ -1531,7 +1531,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
               <div className="bg-cream rounded-2xl border border-bark/10 p-3.5">
                 <span className="text-xs text-muted block">ราคาขายตั้งต้น</span>
-                <p className="text-xl font-bold text-copper tabular-nums mt-1">
+                <p className="text-xl font-bold text-[#7d5228] tabular-nums mt-1">
                   {formatBaht(detailVariant.standard_sale_price || 0, 0)}
                 </p>
               </div>
@@ -1599,7 +1599,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="button"
               onClick={() => setShowBrandForm(false)}
               disabled={savingForm === 'brand'}
-              className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel rounded-xl transition-colors"
+              className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors duration-150 ease-out"
             >
               ยกเลิก
             </button>
@@ -1607,7 +1607,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="submit"
               form="brand-form"
               disabled={savingForm === 'brand'}
-              className="min-h-11 px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 text-white rounded-xl transition-colors"
+              className="min-h-11 min-w-[136px] inline-flex items-center justify-center px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 disabled:cursor-not-allowed text-white rounded-xl transition-colors duration-150 ease-out"
             >
               {savingForm === 'brand' ? 'กำลังบันทึก...' : 'บันทึกแบรนด์'}
             </button>
@@ -1627,7 +1627,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               placeholder="เช่น Naturehike, DOD, Helinox"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
-              className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+              className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted"
             />
           </div>
         </form>
@@ -1647,7 +1647,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="button"
               onClick={() => setShowModelForm(false)}
               disabled={savingForm === 'model' || uploadingImage}
-              className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel rounded-xl transition-colors"
+              className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors duration-150 ease-out"
             >
               ยกเลิก
             </button>
@@ -1655,7 +1655,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="submit"
               form="model-form"
               disabled={savingForm === 'model' || uploadingImage}
-              className="min-h-11 px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 text-white rounded-xl transition-colors"
+              className="min-h-11 min-w-[144px] inline-flex items-center justify-center px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 disabled:cursor-not-allowed text-white rounded-xl transition-colors duration-150 ease-out"
             >
               {savingForm === 'model' ? 'กำลังบันทึก...' : 'บันทึกรุ่นสินค้า'}
             </button>
@@ -1691,12 +1691,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               placeholder="เช่น Folding Wooden Chair, Sugoi Chair"
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
-              className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+              className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted"
             />
           </div>
           <div>
             <label htmlFor="model-description-input" className="block text-xs font-semibold text-muted mb-1.5">
-              สเปค / รายละเอียดสินค้า <span className="text-muted/80 font-normal">(ไม่บังคับ · แสดงบนหน้าร้าน)</span>
+              สเปค / รายละเอียดสินค้า <span className="text-muted font-normal">(ไม่บังคับ · แสดงบนหน้าร้าน)</span>
             </label>
             <textarea
               id="model-description-input"
@@ -1704,12 +1704,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               placeholder="เช่น วัสดุอลูมิเนียม รับน้ำหนัก 120 กก. น้ำหนัก 1.1 กก. พับเก็บได้ พร้อมถุงพกพา"
               value={modelDescription}
               onChange={(e) => setModelDescription(e.target.value)}
-              className="w-full text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60 resize-y"
+              className="w-full text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted resize-y"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-muted mb-1.5">
-              รูปหลักของรุ่น <span className="text-muted/80 font-normal">(ใช้เป็นรูปตั้งต้นถ้าสียังไม่มีรูปแยก)</span>
+              รูปหลักของรุ่น <span className="text-muted font-normal">(ใช้เป็นรูปตั้งต้นถ้าสียังไม่มีรูปแยก)</span>
             </label>
             {modelImage ? (
               <div className="flex items-center gap-3 mb-2.5">
@@ -1719,14 +1719,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setModelImage('')}
-                  className="min-h-11 px-3.5 inline-flex items-center gap-1.5 bg-paper hover:bg-clay/10 text-clay border border-clay/30 rounded-xl text-xs font-semibold transition-colors"
+                  className="min-h-11 px-3.5 inline-flex items-center gap-1.5 bg-paper hover:bg-clay/10 text-clay border border-clay/30 rounded-xl text-xs font-semibold transition-colors duration-150 ease-out"
                 >
                   <X className="w-4 h-4" /> ลบรูปภาพ
                 </button>
               </div>
             ) : (
               <div className="w-24 h-24 rounded-xl border border-dashed border-bark/25 mb-2.5 bg-cream flex flex-col items-center justify-center text-muted gap-1">
-                <Image className="w-5 h-5 text-tan" />
+                <Image className="w-5 h-5 text-tan" aria-hidden="true" />
                 <span className="text-xs">ไม่มีรูปภาพ</span>
               </div>
             )}
@@ -1736,7 +1736,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 placeholder="วางลิงก์รูปภาพหลัก (URL)"
                 value={modelImage}
                 onChange={(e) => setModelImage(e.target.value)}
-                className="w-full min-h-11 text-sm px-3.5 py-2 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+                className="w-full min-h-11 text-sm px-3.5 py-2 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted"
               />
               <div>
                 <input
@@ -1766,7 +1766,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 />
                 <label
                   htmlFor="model-image-file"
-                  className="flex min-h-11 items-center justify-center cursor-pointer border border-bark/15 bg-panel/60 hover:bg-panel text-bark font-semibold px-3 text-xs rounded-xl transition-colors"
+                  aria-disabled={uploadingImage}
+                  className={`flex min-h-11 w-full items-center justify-center border border-bark/15 bg-panel/60 text-bark font-semibold px-3 text-xs rounded-xl transition-colors duration-150 ease-out ${
+                    uploadingImage
+                      ? 'opacity-60 cursor-not-allowed pointer-events-none'
+                      : 'cursor-pointer hover:bg-panel'
+                  }`}
                 >
                   {uploadingImage ? 'กำลังอัปโหลดรูป...' : 'อัปโหลดรูปรุ่นสินค้า'}
                 </label>
@@ -1782,7 +1787,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         onClose={() => {
           if (!savingForm && !uploadingImage) setShowVariantForm(false);
         }}
-        title={variantEditId ? 'แก้ไขตัวเลือกสี/สินค้า' : 'เพิ่มตัวเลือกสีสินค้าใหม่'}
+        title={variantEditId ? 'แก้ไขตัวเลือกสีสินค้า' : 'เพิ่มสีสินค้าใหม่'}
         subtitle="ตั้งชื่อสี ราคาขายตั้งต้น และรูปของสีนี้"
         footer={
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -1790,7 +1795,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="button"
               onClick={() => setShowVariantForm(false)}
               disabled={isSavingVariant || uploadingImage}
-              className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel rounded-xl transition-colors"
+              className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors duration-150 ease-out"
             >
               ยกเลิก
             </button>
@@ -1799,7 +1804,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 type="button"
                 onClick={handleSaveAndAddNextVariant}
                 disabled={activeModels.length === 0 || isSavingVariant || uploadingImage}
-                className="min-h-11 px-4 text-sm font-semibold bg-panel hover:bg-bark/10 text-bark border border-bark/15 disabled:opacity-50 rounded-xl transition-colors"
+                className="min-h-11 sm:min-w-[172px] inline-flex items-center justify-center px-4 text-sm font-semibold bg-panel hover:bg-bark/10 text-bark border border-bark/15 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-colors duration-150 ease-out"
               >
                 {savingForm === 'variant_next' ? 'กำลังบันทึก...' : 'บันทึกและเพิ่มสีถัดไป'}
               </button>
@@ -1808,9 +1813,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               type="submit"
               form="variant-form"
               disabled={activeModels.length === 0 || isSavingVariant || uploadingImage}
-              className="min-h-11 px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 text-white rounded-xl transition-colors"
+              className="min-h-11 sm:min-w-[144px] inline-flex items-center justify-center px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 disabled:cursor-not-allowed text-white rounded-xl transition-colors duration-150 ease-out"
             >
-              {savingForm === 'variant' ? 'กำลังบันทึก...' : 'บันทึกข้อมูลสินค้า'}
+              {savingForm === 'variant'
+                ? 'กำลังบันทึก...'
+                : variantEditId
+                  ? 'บันทึกการแก้ไขสี'
+                  : 'บันทึกสีนี้'}
             </button>
           </div>
         }
@@ -1818,14 +1827,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         <form ref={variantFormRef} id="variant-form" onSubmit={handleSaveVariant} className="space-y-4">
           {activeModels.length === 0 ? (
             <div className="text-amber-950 text-xs font-medium bg-amber-50 border border-amber-300/70 p-4 rounded-xl space-y-2.5">
-              <p>ยังไม่มีรุ่นสินค้า ต้องสร้างแบรนด์และรุ่นก่อนเพิ่มสี/SKU</p>
+              <p>ยังไม่มีรุ่นสินค้า ต้องสร้างแบรนด์และรุ่นก่อนเพิ่มสีสินค้า</p>
               <button
                 type="button"
                 onClick={() => {
                   setShowVariantForm(false);
                   openModelForm();
                 }}
-                className="min-h-11 px-4 rounded-xl bg-copper hover:bg-bark2 text-white font-semibold transition-colors"
+                className="min-h-11 px-4 rounded-xl bg-copper hover:bg-bark2 text-white font-semibold transition-colors duration-150 ease-out"
               >
                 ไปเพิ่มรุ่นสินค้า
               </button>
@@ -1866,7 +1875,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   placeholder="เช่น สีกากี (Khaki), สีครีม, สีดำ"
                   value={variantColor}
                   onChange={(e) => setVariantColor(e.target.value)}
-                  className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+                  className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted"
                 />
               </div>
               <div>
@@ -1882,7 +1891,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   placeholder="เช่น 2400"
                   value={variantStandardSalePrice}
                   onChange={(e) => setVariantStandardSalePrice(e.target.value)}
-                  className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink tabular-nums placeholder:text-muted/60"
+                  className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink tabular-nums placeholder:text-muted"
                 />
               </div>
               <div>
@@ -1895,14 +1904,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setVariantImage('')}
-                      className="min-h-11 px-3.5 inline-flex items-center gap-1.5 bg-paper hover:bg-clay/10 text-clay border border-clay/30 rounded-xl text-xs font-semibold transition-colors"
+                      className="min-h-11 px-3.5 inline-flex items-center gap-1.5 bg-paper hover:bg-clay/10 text-clay border border-clay/30 rounded-xl text-xs font-semibold transition-colors duration-150 ease-out"
                     >
                       <X className="w-4 h-4" /> ลบรูปภาพ
                     </button>
                   </div>
                 ) : (
                   <div className="w-24 h-24 rounded-xl border border-dashed border-bark/25 mb-2.5 bg-cream flex flex-col items-center justify-center text-muted gap-1">
-                    <Image className="w-5 h-5 text-tan" />
+                    <Image className="w-5 h-5 text-tan" aria-hidden="true" />
                     <span className="text-xs">ไม่มีรูปภาพ</span>
                   </div>
                 )}
@@ -1912,7 +1921,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     placeholder="วางลิงก์รูปภาพของสีนี้ (URL)"
                     value={variantImage}
                     onChange={(e) => setVariantImage(e.target.value)}
-                    className="w-full min-h-11 text-sm px-3.5 py-2 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+                    className="w-full min-h-11 text-sm px-3.5 py-2 bg-cream outline-hidden border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted"
                   />
                   <div className="relative">
                     <input
@@ -1942,7 +1951,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     />
                     <label
                       htmlFor="variant-image-file"
-                      className="flex min-h-11 items-center justify-center cursor-pointer border border-bark/15 bg-panel/60 hover:bg-panel text-bark font-semibold px-3 text-xs rounded-xl transition-colors"
+                      aria-disabled={uploadingImage}
+                      className={`flex min-h-11 w-full items-center justify-center border border-bark/15 bg-panel/60 text-bark font-semibold px-3 text-xs rounded-xl transition-colors duration-150 ease-out ${
+                        uploadingImage
+                          ? 'opacity-60 cursor-not-allowed pointer-events-none'
+                          : 'cursor-pointer hover:bg-panel'
+                      }`}
                     >
                       {uploadingImage ? 'กำลังอัปโหลดรูป...' : 'อัปโหลดรูปสีนี้'}
                     </label>
@@ -1973,16 +1987,29 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       >
         <div className="space-y-5" id="archived-products-modal">
           {loadingArchived ? (
-            <p role="status" className="text-center text-muted text-sm py-8">
-              กำลังโหลดสินค้าที่ซ่อน…
-            </p>
+            <div role="status" className="space-y-2.5 py-2">
+              <span className="sr-only">กำลังโหลดของที่ซ่อนไว้</span>
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between gap-3 bg-cream border border-bark/10 rounded-xl p-3.5"
+                  aria-hidden="true"
+                >
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className="h-4 w-40 rounded-md erp-shimmer" />
+                    <div className="h-3 w-28 rounded-md erp-shimmer" />
+                  </div>
+                  <div className="h-11 w-24 rounded-xl erp-shimmer shrink-0" />
+                </div>
+              ))}
+            </div>
           ) : archivedError ? (
-            <div className="space-y-3 rounded-2xl bg-clay/10 border border-clay/25 p-4 text-sm text-clay">
-              <p role="alert" className="font-semibold">โหลดสินค้าที่ซ่อนไม่สำเร็จ</p>
+            <div className="space-y-3 rounded-2xl bg-clay/10 border border-clay/30 p-4 text-sm text-[#964220]">
+              <p role="alert" className="font-semibold">โหลดของที่ซ่อนไว้ไม่สำเร็จ</p>
               <button
                 type="button"
                 onClick={() => void ensureArchivedProductsLoaded(true)}
-                className="min-h-11 rounded-xl border border-clay/30 bg-paper hover:bg-cream px-4 text-xs font-semibold text-clay transition-colors"
+                className="min-h-11 rounded-xl border border-clay/30 bg-paper hover:bg-cream px-4 text-xs font-semibold text-[#964220] transition-colors duration-150 ease-out"
               >
                 โหลดใหม่
               </button>
@@ -1993,7 +2020,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 && archivedProducts.models.length === 0
                 && archivedProducts.variants.length === 0 && (
                 <div className="text-center py-10 space-y-2 text-muted">
-                  <Archive className="w-9 h-9 text-tan mx-auto" />
+                  <Archive className="w-9 h-9 text-tan mx-auto" aria-hidden="true" />
                   <p className="text-sm">ไม่มีของที่ซ่อนไว้</p>
                 </div>
               )}
@@ -2018,9 +2045,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         type="button"
                         onClick={() => handleRestoreBrand(brand.id, brand.name)}
                         disabled={restoringId === brand.id}
-                        className="shrink-0 min-h-11 flex items-center gap-1.5 text-xs font-semibold text-copper bg-paper border border-copper/30 hover:bg-panel disabled:opacity-50 px-3.5 rounded-xl cursor-pointer transition-colors"
+                        className="shrink-0 min-h-11 min-w-[104px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#7d5228] bg-paper border border-copper/30 hover:bg-panel disabled:opacity-50 disabled:cursor-not-allowed px-3.5 rounded-xl cursor-pointer transition-colors duration-150 ease-out"
                       >
-                        <RotateCcw className="w-4 h-4" />
+                        <RotateCcw className="w-4 h-4 text-copper" aria-hidden="true" />
                         {restoringId === brand.id ? 'กำลังกู้คืน...' : 'กู้คืน'}
                       </button>
                     </div>
@@ -2050,9 +2077,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         type="button"
                         onClick={() => handleRestoreModel(model.id, model.name)}
                         disabled={restoringId === model.id}
-                        className="shrink-0 min-h-11 flex items-center gap-1.5 text-xs font-semibold text-copper bg-paper border border-copper/30 hover:bg-panel disabled:opacity-50 px-3.5 rounded-xl cursor-pointer transition-colors"
+                        className="shrink-0 min-h-11 min-w-[104px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#7d5228] bg-paper border border-copper/30 hover:bg-panel disabled:opacity-50 disabled:cursor-not-allowed px-3.5 rounded-xl cursor-pointer transition-colors duration-150 ease-out"
                       >
-                        <RotateCcw className="w-4 h-4" />
+                        <RotateCcw className="w-4 h-4 text-copper" aria-hidden="true" />
                         {restoringId === model.id ? 'กำลังกู้คืน...' : 'กู้คืน'}
                       </button>
                     </div>
@@ -2085,9 +2112,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                           type="button"
                           onClick={() => handleRestoreVariant(variant.id, variant.color)}
                           disabled={restoringId === variant.id}
-                          className="shrink-0 min-h-11 flex items-center gap-1.5 text-xs font-semibold text-copper bg-paper border border-copper/30 hover:bg-panel disabled:opacity-50 px-3.5 rounded-xl cursor-pointer transition-colors"
+                          className="shrink-0 min-h-11 min-w-[104px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#7d5228] bg-paper border border-copper/30 hover:bg-panel disabled:opacity-50 disabled:cursor-not-allowed px-3.5 rounded-xl cursor-pointer transition-colors duration-150 ease-out"
                         >
-                          <RotateCcw className="w-4 h-4" />
+                          <RotateCcw className="w-4 h-4 text-copper" aria-hidden="true" />
                           {restoringId === variant.id ? 'กำลังกู้คืน...' : 'กู้คืน'}
                         </button>
                       </div>

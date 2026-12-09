@@ -61,7 +61,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         backdropPointerDownRef.current = false;
         if (startedOnBackdrop && event.target === event.currentTarget) onClose();
       }}
-      className={`erp erp-sheet fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl open:flex backdrop:bg-bark/55 backdrop:backdrop-blur-[2px] md:inset-0 md:m-auto md:max-h-[88dvh] md:w-[calc(100%-2rem)] md:rounded-3xl md:border-b ${maxWidthClass}`}
+      className={`erp erp-sheet fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-bark/12 bg-paper p-0 font-sans text-ink shadow-[0_24px_48px_-20px_rgba(54,36,15,0.38)] open:flex backdrop:bg-bark/55 backdrop:backdrop-blur-[2px] md:inset-0 md:m-auto md:max-h-[88dvh] md:w-[calc(100%-2rem)] md:rounded-3xl md:border-b ${maxWidthClass}`}
     >
       <div className="shrink-0 border-b border-bark/10 bg-paper px-4 pt-2 pb-3.5 sm:px-6 md:pt-4">
         <div className="mb-2 flex justify-center md:hidden" aria-hidden="true">
@@ -80,7 +80,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่าง"
-            className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-panel hover:text-ink"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors duration-150 ease-out hover:bg-panel hover:text-ink disabled:cursor-not-allowed"
           >
             <X className="size-5" aria-hidden="true" />
           </button>

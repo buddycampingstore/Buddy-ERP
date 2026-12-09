@@ -73,7 +73,7 @@ function SliceLoadingSkeleton({ label }: { label: string }) {
         {[0, 1, 2, 3].map((idx) => (
           <div
             key={idx}
-            className="space-y-2.5 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs"
+            className="space-y-2.5 rounded-2xl border border-bark/10 bg-paper p-4 shadow-[0_1px_2px_rgba(54,36,15,0.06)]"
           >
             <div className="erp-shimmer h-3.5 w-20 rounded-md" />
             <div className="erp-shimmer h-7 w-28 rounded-lg" />
@@ -86,7 +86,7 @@ function SliceLoadingSkeleton({ label }: { label: string }) {
         {[0, 1, 2].map((idx) => (
           <div
             key={idx}
-            className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs"
+            className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-4 shadow-[0_1px_2px_rgba(54,36,15,0.06)]"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="erp-shimmer h-4 w-36 rounded-md" />
@@ -412,7 +412,7 @@ export default function App() {
           />
           <div className="min-w-0">
             <span className="block truncate text-base font-bold tracking-tight text-paper">Buddy ERP</span>
-            <span className="block truncate text-xs text-sand/80">Buddy Camping</span>
+            <span className="block truncate text-xs text-sand">Buddy Camping</span>
           </div>
         </div>
 
@@ -426,9 +426,9 @@ export default function App() {
                 key={id}
                 onClick={() => openTab(id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors duration-150 ease-out ${
                   isActive
-                    ? 'bg-copper text-white shadow-xs'
+                    ? 'bg-copper text-white shadow-[0_1px_2px_rgba(54,36,15,0.2)]'
                     : 'text-sand hover:bg-white/10 hover:text-paper'
                 }`}
               >
@@ -457,7 +457,7 @@ export default function App() {
             type="button"
             onClick={toggleHideFinancials}
             aria-pressed={hideFinancials}
-            className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium transition-colors ${
+            className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium transition-colors duration-150 ease-out ${
               hideFinancials
                 ? 'bg-white/14 text-paper ring-1 ring-copper/60'
                 : 'text-sand hover:bg-white/10 hover:text-paper'
@@ -471,7 +471,7 @@ export default function App() {
             href={storefrontHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium text-sand transition-colors hover:bg-white/10 hover:text-paper"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium text-sand transition-colors duration-150 ease-out hover:bg-white/10 hover:text-paper"
           >
             <ExternalLink className="size-4 shrink-0 text-dune" aria-hidden="true" />
             <span>เปิดดูหน้าร้าน</span>
@@ -481,7 +481,8 @@ export default function App() {
             type="button"
             onClick={handleLogout}
             disabled={signingOut}
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium text-sand/85 transition-colors hover:bg-white/10 hover:text-paper disabled:opacity-50"
+            aria-busy={signingOut}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium text-sand transition-colors duration-150 ease-out hover:bg-white/10 hover:text-paper disabled:cursor-not-allowed disabled:opacity-50"
           >
             <LogOut className="size-4 shrink-0" aria-hidden="true" />
             <span>{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
@@ -507,7 +508,7 @@ export default function App() {
             type="button"
             onClick={toggleHideFinancials}
             aria-pressed={hideFinancials}
-            className={`flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold transition-colors ${
+            className={`flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold transition-colors duration-150 ease-out ${
               hideFinancials
                 ? 'bg-panel text-bark ring-1 ring-copper/45'
                 : 'text-muted hover:bg-panel hover:text-ink'
@@ -521,9 +522,9 @@ export default function App() {
             href={storefrontHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-copper transition-colors hover:bg-panel"
+            className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-bark2 transition-colors duration-150 ease-out hover:bg-panel"
           >
-            <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+            <ExternalLink className="size-4 shrink-0 text-copper" aria-hidden="true" />
             <span>หน้าร้าน</span>
           </a>
 
@@ -531,9 +532,10 @@ export default function App() {
             type="button"
             onClick={handleLogout}
             disabled={signingOut}
+            aria-busy={signingOut}
             aria-label={signingOut ? 'กำลังออกจากระบบ' : 'ออกจากระบบ'}
             title="ออกจากระบบ"
-            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium text-muted transition-colors hover:bg-panel hover:text-ink disabled:opacity-50 sm:px-3"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium text-muted transition-colors duration-150 ease-out hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[6.75rem] sm:px-3"
           >
             <LogOut className="size-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
@@ -572,7 +574,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void retry[target]()}
-                className="min-h-11 rounded-xl border border-clay/30 bg-paper px-3.5 text-sm font-semibold text-clay transition-colors hover:bg-panel"
+                className="min-h-11 rounded-xl border border-clay/30 bg-paper px-3.5 text-sm font-semibold text-clay shadow-[0_1px_2px_rgba(54,36,15,0.06)] transition-colors duration-150 ease-out hover:bg-panel disabled:cursor-not-allowed"
               >
                 โหลดข้อมูลใหม่
               </button>
@@ -598,7 +600,7 @@ export default function App() {
               key={id}
               onClick={() => openTab(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors duration-150 ease-out ${
                 isActive
                   ? 'bg-panel text-bark'
                   : 'text-muted hover:bg-panel/60 hover:text-ink'

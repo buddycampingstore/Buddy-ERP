@@ -47,7 +47,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
         backdropPointerDownRef.current = false;
         if (startedOnBackdrop && event.target === event.currentTarget) onClose();
       }}
-      className="erp fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-2xl overflow-visible bg-transparent p-0 font-sans text-paper backdrop:bg-bark/85 backdrop:backdrop-blur-xs"
+      className="erp erp-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-2xl overflow-visible bg-transparent p-0 font-sans text-paper backdrop:bg-bark/85 backdrop:backdrop-blur-xs"
     >
       <div className="flex flex-col items-center">
         <div className="mb-3 flex w-full items-center justify-between gap-2 px-1">
@@ -59,13 +59,13 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
             autoFocus
             onClick={onClose}
             aria-label="ปิดหน้าต่างดูรูปภาพ"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-paper/15 text-paper transition-colors hover:bg-paper/25"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-paper/15 text-paper transition-colors duration-150 ease-out hover:bg-paper/25 disabled:cursor-not-allowed"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex max-h-[75dvh] w-full items-center justify-center overflow-hidden rounded-3xl border border-sand/20 bg-bark/90 shadow-2xl">
+        <div className="flex max-h-[75dvh] w-full items-center justify-center overflow-hidden rounded-3xl border border-sand/20 bg-bark/90 shadow-[0_24px_48px_-20px_rgba(54,36,15,0.55)]">
           <img
             src={src}
             alt={title || 'รูปภาพสินค้า'}
@@ -74,7 +74,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
           />
         </div>
 
-        <p className="mt-3 select-none text-xs text-sand/85">
+        <p className="mt-3 select-none text-xs text-sand">
           กด Esc หรือคลิกพื้นที่ด้านนอกเพื่อปิด
         </p>
       </div>

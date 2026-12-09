@@ -43,7 +43,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
 
   return (
     <section
-      className={`rounded-2xl border border-bark/12 bg-paper px-4 py-3.5 shadow-xs ${className}`}
+      className={`rounded-2xl border border-bark/12 bg-paper px-4 py-3.5 shadow-[0_1px_2px_rgba(54,36,15,0.06)] ${className}`}
       id="setup-guide"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -52,7 +52,9 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
             <span className="tabular-nums">
               เริ่มใช้งาน (ขั้นที่ {stepNumber}/{totalSteps}):
             </span>
-            <span className="text-copper">{currentStep.label}</span>
+            <span className="text-bark2 underline decoration-copper/60 decoration-2 underline-offset-4">
+              {currentStep.label}
+            </span>
           </div>
           <div
             role="progressbar"
@@ -63,7 +65,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
             className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
           >
             <div
-              className="h-full rounded-full bg-copper transition-[width] duration-300"
+              className="h-full rounded-full bg-copper transition-[width] duration-300 ease-out motion-reduce:transition-none"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -75,7 +77,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
             onClick={() => setExpanded((prev) => !prev)}
             aria-expanded={expanded}
             aria-controls={stepsListId}
-            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-bark/15 bg-cream px-3 text-xs font-semibold text-muted transition-colors hover:bg-panel hover:text-ink"
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-bark/15 bg-cream px-3 text-xs font-semibold text-muted transition-colors duration-150 ease-out hover:bg-panel hover:text-ink disabled:cursor-not-allowed"
           >
             <span>{expanded ? 'ซ่อนขั้นตอน' : 'ดูทุกขั้นตอน'}</span>
             {expanded ? (
@@ -88,7 +90,7 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
           <button
             type="button"
             onClick={handlePrimaryAction}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-3.5 text-xs font-bold text-white transition-colors hover:bg-bark2"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-3.5 text-xs font-bold text-white transition-colors duration-150 ease-out hover:bg-bark2 disabled:cursor-not-allowed"
           >
             <span>{currentStep.ctaLabel}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
