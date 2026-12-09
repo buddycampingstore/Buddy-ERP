@@ -30,7 +30,6 @@ import {
   UserPlus,
   TrendingUp,
   Search,
-  Calendar,
   ShoppingBag,
   Users,
   Image as ImageIcon
@@ -555,7 +554,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
 
             {/* Left Column: Meta info */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
+            <div className="min-w-0 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
                   <ShoppingBag className="w-4.5 h-4.5 text-emerald-700" /> ข้อมูลการสั่งซื้อ
@@ -569,15 +568,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
               {/* Order Date */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">วันที่ทำรายการ</label>
-                <div className="relative">
-                  <Calendar className="absolute left-3 top-3.5 w-4 h-4 text-slate-400" />
+                <label htmlFor="order-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันที่ทำรายการ</label>
+                <div className="erp-date-field">
                   <input
+                    id="order-date"
                     type="date"
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full text-xs p-2.5 pl-9 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
+                    className="text-xs p-2.5 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
                   />
                 </div>
               </div>
@@ -1210,12 +1209,18 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                 className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg outline-hidden"
                               />
                             ) : (
-                              <input
-                                type="datetime-local"
-                                value={pickupDate}
-                                onChange={(event) => setPickupDate(event.target.value)}
-                                className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg outline-hidden"
-                              />
+                              <div>
+                                <label htmlFor="order-pickup-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันเวลานัดรับ</label>
+                                <div className="erp-date-field">
+                                  <input
+                                    id="order-pickup-date"
+                                    type="datetime-local"
+                                    value={pickupDate}
+                                    onChange={(event) => setPickupDate(event.target.value)}
+                                    className="text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg outline-hidden"
+                                  />
+                                </div>
+                              </div>
                             )}
                             <select
                               value={deliveryStatus}

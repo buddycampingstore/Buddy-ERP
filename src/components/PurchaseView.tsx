@@ -243,21 +243,23 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
         <form onSubmit={handleSaveBatch} className="space-y-6 animate-fade-in" id="purchase-form">
           <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Left column: Batch General details */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
+            <div className="min-w-0 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
               <h3 className="font-bold text-slate-700 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-emerald-700" /> ข้อมูลทั่วไปของล็อตสินค้า
               </h3>
 
               <div>
                 <label htmlFor="purchase-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันที่รับเข้า</label>
-                <input
+                <div className="erp-date-field">
+                  <input
                     id="purchase-date"
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
-                />
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="text-xs p-2.5 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                  />
+                </div>
               </div>
 
               <div>

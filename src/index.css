@@ -37,6 +37,32 @@
 
 .erp button:active:not(:disabled) { scale: 0.98; }
 
+/* Let the grid size the field. The native iOS theme can oversize padded date inputs. */
+.erp-date-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.erp-date-field > input {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-self: stretch;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+}
+
+.erp-date-field > input::-webkit-date-and-time-value {
+  min-block-size: 1lh;
+  text-align: start;
+}
+
+@media (pointer: coarse) {
+  .erp-date-field > input { font-size: 1rem; }
+}
+
 @media (width < 48rem) {
   .erp-main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .erp-mobile-nav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
