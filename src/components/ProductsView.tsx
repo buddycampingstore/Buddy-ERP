@@ -78,6 +78,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [subTab, setSubTab] = useState<'variants' | 'brands_models'>('variants');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBrandId, setSelectedBrandId] = useState<string>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
   
   // --- IMAGE LIGHTBOX STATE ---
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -365,6 +366,15 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     return counts;
   }, [activeVariants]);
 
+  const lowStockCount = React.useMemo(
+    () => activeVariants.filter(v => v.qty_in_stock > 0 && v.qty_in_stock <= 3).length,
+    [activeVariants]
+  );
+  const outOfStockCount = React.useMemo(
+    () => activeVariants.filter(v => v.qty_in_stock === 0).length,
+    [activeVariants]
+  );
+
   // --- FILTERED VARIANTS ---
   const filteredVariants = React.useMemo(() => {
     return data.variants.map(v => {
@@ -383,6 +393,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       if (selectedBrandId !== 'all' && item.brandId !== selectedBrandId) {
         return false;
       }
+      if (stockFilter === 'low' && !(item.qty_in_stock > 0 && item.qty_in_stock <= 3)) {
+        return false;
+      }
+      if (stockFilter === 'out' && item.qty_in_stock !== 0) {
+        return false;
+      }
       const searchLow = searchQuery.toLowerCase().trim();
       if (!searchLow) return true;
       return (
@@ -392,7 +408,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         item.id.toLowerCase().includes(searchLow)
       );
     });
-  }, [brandById, data.variants, modelById, searchQuery, selectedBrandId]);
+  }, [brandById, data.variants, modelById, searchQuery, selectedBrandId, stockFilter]);
 
   const getDynamicColorStyles = (colorName: string) => {
     const low = colorName.toLowerCase();
@@ -647,49 +663,107 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         // ================== TAB: VARIANTS ==================
         <div className="space-y-4" id="variants-layout">
           {/* Search bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 flex items-center gap-3">
-            <Search className="w-5 h-5 text-slate-400" />
+          <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200 flex items-center gap-3 focus-within:border-emerald-700 transition-colors">
+            <Search className="w-5 h-5 text-slate-400 shrink-0" />
             <input
               type="text"
               aria-label="ค้นหาสินค้า"
               placeholder="ค้นหาแบรนด์ รุ่น หรือสี"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="text-sm text-slate-700 outline-hidden w-full placeholder:text-slate-400"
+              className="min-h-10 text-sm text-slate-700 outline-hidden w-full placeholder:text-slate-400"
               id="variants-search-input"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="ล้างคำค้นหา"
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
-          {/* Brand Quick Filters */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 space-y-2" id="brand-filters-container">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">ฟิลเตอร์เลือกดูตามแบรนด์เก้าอี้</label>
-            <div className="flex gap-2 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-none snap-x">
-              <button
-                onClick={() => setSelectedBrandId('all')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap snap-start transition-all cursor-pointer border ${
-                  selectedBrandId === 'all'
-                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                ทั้งหมด ({activeModels.length} รุ่น)
-              </button>
-              {activeBrands.map(brand => {
-                const modelCount = modelCountByBrand.get(brand.id) || 0;
-                return (
-                  <button
-                    key={brand.id}
-                    onClick={() => setSelectedBrandId(brand.id)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap snap-start transition-all cursor-pointer border ${
-                      selectedBrandId === brand.id
-                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    {brand.name} ({modelCount} รุ่น)
-                  </button>
-                );
-              })}
+          {/* Brand & Stock Quick Filters */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-100 space-y-3" id="brand-filters-container">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-500">กรองตามสต็อก</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={stockFilter === 'all'}
+                  onClick={() => setStockFilter('all')}
+                  className={`min-h-9 px-3 rounded-full text-xs font-semibold transition-colors border ${
+                    stockFilter === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  ทุกสถานะ ({activeVariants.length})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={stockFilter === 'low'}
+                  onClick={() => setStockFilter(stockFilter === 'low' ? 'all' : 'low')}
+                  className={`min-h-9 px-3 rounded-full text-xs font-semibold transition-colors border ${
+                    stockFilter === 'low'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100/70'
+                  }`}
+                >
+                  เหลือน้อย ≤ 3 ({lowStockCount})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={stockFilter === 'out'}
+                  onClick={() => setStockFilter(stockFilter === 'out' ? 'all' : 'out')}
+                  className={`min-h-9 px-3 rounded-full text-xs font-semibold transition-colors border ${
+                    stockFilter === 'out'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-50/70 text-rose-700 border-rose-200 hover:bg-rose-100/70'
+                  }`}
+                >
+                  หมดสต็อก ({outOfStockCount})
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-3 space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 block">กรองตามแบรนด์</span>
+              <div className="flex gap-2 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-none snap-x">
+                <button
+                  type="button"
+                  aria-pressed={selectedBrandId === 'all'}
+                  onClick={() => setSelectedBrandId('all')}
+                  className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap snap-start transition-all cursor-pointer border ${
+                    selectedBrandId === 'all'
+                      ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  ทั้งหมด ({activeModels.length} รุ่น)
+                </button>
+                {activeBrands.map(brand => {
+                  const modelCount = modelCountByBrand.get(brand.id) || 0;
+                  return (
+                    <button
+                      type="button"
+                      aria-pressed={selectedBrandId === brand.id}
+                      key={brand.id}
+                      onClick={() => setSelectedBrandId(brand.id)}
+                      className={`min-h-9 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap snap-start transition-all cursor-pointer border ${
+                        selectedBrandId === brand.id
+                          ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {brand.name} ({modelCount} รุ่น)
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -800,7 +874,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                   </span>
                                 </div>
                               </div>
-                              <div className="flex gap-1.5 justify-end">
+                              <div className="flex flex-wrap gap-1.5 justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => openVariantForm(group.modelId)}
+                                  className="min-h-8 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 bg-white border border-emerald-200 rounded-lg px-2.5 py-1 flex items-center gap-1"
+                                >
+                                  <Plus className="w-3.5 h-3.5" /> เพิ่มสี
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -811,14 +892,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                     setModelDescription(modelById.get(group.modelId)?.description || '');
                                     setShowModelForm(true);
                                   }}
-                                  className="text-[10px] font-bold text-slate-500 hover:text-emerald-700 bg-white border border-slate-200 rounded-lg px-2 py-1"
+                                  className="min-h-8 text-xs font-semibold text-slate-600 hover:text-emerald-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1"
                                 >
                                   แก้รุ่น
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleConfirmDeleteModel(group.modelId, group.modelName)}
-                                  className="text-[10px] font-bold text-rose-500 hover:text-rose-700 bg-white border border-rose-100 rounded-lg px-2 py-1"
+                                  className="min-h-8 text-xs font-semibold text-rose-600 hover:bg-rose-50 bg-white border border-rose-200 rounded-lg px-2.5 py-1"
                                 >
                                   ซ่อนรุ่น
                                 </button>
@@ -830,23 +911,19 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                           <div className="overflow-x-auto hidden md:block">
                             <table className="w-full text-left text-xs text-slate-600 border-collapse">
                               <thead>
-                                <tr className="bg-slate-50/20 text-slate-400 font-semibold border-b border-slate-100 text-[10px] uppercase tracking-wider">
-                                  <th className="py-2.5 px-4 w-[12%]">รหัส SKU</th>
-                                  <th className="py-2.5 px-4 w-[28%]">สีเก้าอี้ (Color Option)</th>
-                                  <th className="py-2.5 px-4 text-center w-[12%]">สัญลักษณ์สี</th>
-                                  <th className="py-2.5 px-4 text-right w-[12%]">จำนวนค้างสต็อก</th>
-                                  <th className="py-2.5 px-4 text-right w-[15%]">ต้นทุนเฉลี่ย WAC</th>
-                                  <th className="py-2.5 px-4 text-right text-emerald-800 font-bold bg-emerald-50/10 w-[15%]">ราคาตั้งขายจริง</th>
-                                  <th className="py-2.5 px-4 text-right w-[15%]">มูลค่ารวมคลัง</th>
-                                  <th className="py-2.5 px-4 text-center w-[10%]">จัดการ</th>
+                                <tr className="bg-slate-50/40 text-slate-500 font-semibold border-b border-slate-100 text-[11px]">
+                                  <th className="py-2.5 px-4 w-[32%]">สี / ตัวเลือก</th>
+                                  <th className="py-2.5 px-4 text-center w-[10%]">สี</th>
+                                  <th className="py-2.5 px-4 text-right w-[13%]">คงเหลือ</th>
+                                  <th className="py-2.5 px-4 text-right w-[14%]">ต้นทุน WAC</th>
+                                  <th className="py-2.5 px-4 text-right text-emerald-800 font-bold bg-emerald-50/20 w-[14%]">ราคาขาย</th>
+                                  <th className="py-2.5 px-4 text-right w-[14%]">มูลค่ารวมคลัง</th>
+                                  <th className="py-2.5 px-4 text-center w-[12%]">จัดการ</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100">
                                 {group.variants.map(v => (
                                   <tr key={v.id} className="hover:bg-slate-50/40 transition-colors">
-                                    <td className="py-3 px-4 font-mono text-[11px] text-slate-400">
-                                      {v.id}
-                                    </td>
                                     <td className="py-3 px-4 font-bold text-slate-800 text-[13px]">
                                       <div className="flex items-center gap-2">
                                         {(v.image || group.modelImage) ? (
@@ -939,31 +1016,32 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                       <span className={`w-4 h-4 rounded-full shadow-inner ${getDynamicColorStyles(v.color)} shrink-0`} />
                                     )}
                                     <div>
-                                      <span className="font-extrabold text-slate-800 text-[13px]">{v.color}</span>
-                                      <span className="block text-[9px] font-mono text-slate-400">SKU: {v.id}</span>
+                                      <span className="font-extrabold text-slate-800 text-sm">{v.color}</span>
                                     </div>
                                   </div>
                                   <div className="flex items-center gap-1 shrink-0">
                                     <button
+                                      type="button"
                                       onClick={() => {
                                         setVariantEditId(v.id);
                                         setVariantColor(v.color);
                                         setVariantModelId(v.model_id);
                                         setVariantStandardSalePrice(v.standard_sale_price ? String(v.standard_sale_price) : '');
-                                        setVariantImage(v.image || group.modelImage || '');
+                                        setVariantImage(v.image || '');
                                         setShowVariantForm(true);
                                       }}
-                                      className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                      className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                                       title="แก้ไข"
                                     >
-                                      <Edit2 className="w-3.5 h-3.5" />
+                                      <Edit2 className="w-4 h-4" />
                                     </button>
                                     <button
+                                      type="button"
                                       onClick={() => handleConfirmDeleteVariant(v.id, v.color, `${v.brandName} ${v.modelName}`)}
-                                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                      title="ลบ"
+                                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                      title="ซ่อน"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <Trash2 className="w-4 h-4" />
                                     </button>
                                   </div>
                                 </div>
@@ -1029,6 +1107,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       onClick={() => {
                         setSearchQuery('');
                         setSelectedBrandId('all');
+                        setStockFilter('all');
                       }}
                       className="text-emerald-700 hover:text-emerald-800 font-bold"
                     >
@@ -1060,8 +1139,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           <div className="space-y-4" id="brand-column">
             <div className="bg-white p-4 rounded-2xl border border-slate-100 flex justify-between items-center shadow-xs">
               <div>
-                <h3 className="font-bold text-slate-800 text-sm">รายชื่อแบรนด์เก้าอี้แคมป์ปิ้ง</h3>
-                <p className="text-slate-400 text-xs">แบรนด์หลักที่ผูกอยู่ในคลังทั้งหมด</p>
+                <h3 className="font-bold text-slate-800 text-sm">รายชื่อแบรนด์สินค้า</h3>
+                <p className="text-slate-500 text-xs">แบรนด์หลักที่ผูกอยู่ในคลังทั้งหมด</p>
               </div>
               <button
                 onClick={() => {
@@ -1268,12 +1347,9 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                                     <span className="font-extrabold text-slate-800 text-[13px] block truncate">
                                       {model.name}
                                     </span>
-                                    <div className="flex items-center gap-1.5 text-[9px] text-slate-400 flex-wrap">
-                                      <span className="font-mono bg-slate-50 border border-slate-100 rounded-md px-1 py-0.2">
-                                        ID: {model.id}
-                                      </span>
-                                      <span className="bg-emerald-50/70 text-emerald-800 px-1 py-0.2 rounded font-bold">
-                                        {activeVariantsForModel} สีพ่วง
+                                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 flex-wrap">
+                                      <span className="bg-emerald-50/70 text-emerald-800 px-1.5 py-0.5 rounded font-semibold">
+                                        {activeVariantsForModel} สี
                                       </span>
                                     </div>
                                   </div>
@@ -1281,15 +1357,17 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
                                 <div className="flex items-center gap-1 shrink-0">
                                   <button
+                                    type="button"
                                     onClick={() => {
                                       setModelEditId(model.id);
                                       setModelName(model.name);
                                       setModelBrandId(model.brand_id);
                                       setModelImage(model.image || '');
+                                      setModelDescription(model.description || '');
                                       setShowModelForm(true);
                                     }}
-                                    className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg border border-slate-100 transition-colors cursor-pointer"
-                                    title="แก้ไขโมเดล"
+                                    className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg border border-slate-100 transition-colors cursor-pointer"
+                                    title="แก้ไขรุ่น"
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1356,7 +1434,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slide-up border border-slate-100">
             <div className="bg-slate-900 text-white p-4 px-6 flex justify-between items-center">
               <h3 className="font-bold text-sm flex items-center gap-1.5">
-                <Tag className="w-4 h-4" /> {brandEditId ? 'แก้ไขข้อมูลแบรนด์เก้าอี้' : 'เพิ่มแบรนด์เก้าอี้ใหม่'}
+                <Tag className="w-4 h-4" /> {brandEditId ? 'แก้ไขข้อมูลแบรนด์' : 'เพิ่มแบรนด์ใหม่'}
               </h3>
               <button 
                 onClick={() => setShowBrandForm(false)}
@@ -1415,7 +1493,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             </div>
             <form onSubmit={handleSaveModel} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">เลือกแบรนด์เก้าอี้</label>
+                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">เลือกแบรนด์</label>
                 <select
                   value={modelBrandId}
                   onChange={(e) => setModelBrandId(e.target.value)}
@@ -1522,7 +1600,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">สียางเก้าอี้ / ตัวเลือกสี</label>
+                    <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ชื่อสี / ตัวเลือกสินค้า</label>
                     <input
                       type="text"
                       required

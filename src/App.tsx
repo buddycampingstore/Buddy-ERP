@@ -7,12 +7,14 @@ import React, { Suspense, useCallback, useMemo, useState } from 'react';
 import { useAppData } from './hooks/useAppData';
 import logoImg from './assets/images/logo_1782269852938.jpg';
 import { getSetupProgress, type SetupTargetTab } from './lib/setupProgress';
+import { getLocalYearMonth } from './lib/finance';
 import { 
   BarChart2, 
   Package, 
   PlusSquare, 
   ShoppingBag, 
-  LogOut
+  LogOut,
+  ExternalLink
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
@@ -88,8 +90,11 @@ export default function App() {
   } = useAppData();
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalYearMonth());
+  const [prefillPurchaseVariantId, setPrefillPurchaseVariantId] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const storefrontHref = import.meta.env.DEV ? '/shop.html' : '/shop';
   const setupProgress = useMemo(
     () => getSetupProgress({
       ...data,
@@ -129,8 +134,28 @@ export default function App() {
     loadingSlices
   ]);
 
+  const handleSelectMonth = useCallback((month: string) => {
+    setSelectedMonth(month);
+    void loadDashboard(month);
+  }, [loadDashboard]);
+
+  const handleOpenPendingOrders = useCallback(() => {
+    setOrderFilters({ status: 'confirmed', search: '' });
+    openTab('orders');
+  }, [openTab, setOrderFilters]);
+
+  const handleOpenOrderById = useCallback((orderId: string) => {
+    setOrderFilters({ status: 'all', search: orderId });
+    openTab('orders');
+  }, [openTab, setOrderFilters]);
+
+  const handleRestockVariant = useCallback((variantId: string) => {
+    setPrefillPurchaseVariantId(variantId);
+    openTab('purchase');
+  }, [openTab]);
+
   const retry = {
-    dashboard: () => loadDashboard(),
+    dashboard: () => loadDashboard(selectedMonth),
     products: () => ensureProductsLoaded(true),
     purchase: () => ensurePurchaseLoaded(true),
     orders: () => ensureOrdersLoaded(true),
@@ -156,9 +181,15 @@ export default function App() {
         return (
           <DashboardView
             summary={dashboardSummary}
+            selectedMonth={selectedMonth}
+            loadingDashboard={loadingDashboard}
+            onSelectMonth={handleSelectMonth}
             setupProgress={setupProgress}
             setupGuideReady={loadedSlices.products}
             onNavigate={openTab}
+            onOpenPendingOrders={handleOpenPendingOrders}
+            onOpenOrderById={handleOpenOrderById}
+            onRestockVariant={handleRestockVariant}
           />
         );
       case 'products':
@@ -202,6 +233,8 @@ export default function App() {
             ensureProductsLoaded={() => ensureProductsLoaded(Boolean(loadErrors.products))}
             productsLoaded={loadedSlices.products && !loadErrors.products}
             loadingProducts={loadingSlices.products}
+            prefillVariantId={prefillPurchaseVariantId}
+            onClearPrefill={() => setPrefillPurchaseVariantId(null)}
           />
         );
       case 'orders':
@@ -264,7 +297,18 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="border-t border-slate-100 p-3">{logoutButton('w-full')}</div>
+        <div className="space-y-1 border-t border-slate-100 p-3">
+          <a
+            href={storefrontHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50"
+          >
+            <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+            <span>เปิดดูหน้าร้าน</span>
+          </a>
+          {logoutButton('w-full')}
+        </div>
       </aside>
 
       <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 md:hidden" id="mobile-header">
@@ -272,7 +316,18 @@ export default function App() {
           <img src={logoImg} alt="" className="size-8 shrink-0 rounded-lg border border-slate-200 object-cover" />
           <span className="truncate text-sm font-bold">Buddy ERP</span>
         </div>
-        {logoutButton('shrink-0')}
+        <div className="flex items-center gap-1 shrink-0">
+          <a
+            href={storefrontHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+          >
+            <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+            <span>หน้าร้าน</span>
+          </a>
+          {logoutButton('shrink-0')}
+        </div>
       </header>
 
       <main className="erp-main min-w-0 flex-1 px-4 pt-6 md:px-6 md:py-8 lg:px-8" id="main-content-display" tabIndex={-1}>

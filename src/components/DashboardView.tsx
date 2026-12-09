@@ -12,11 +12,13 @@ import {
   Package, 
   ShoppingCart, 
   DollarSign, 
-  Users, 
   Clock, 
-  Truck, 
-  TrendingDown 
+  TrendingDown,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpRight
 } from 'lucide-react';
+import { getLocalYearMonth } from '../lib/finance';
 import { 
   BarChart, 
   Bar, 
@@ -32,18 +34,45 @@ import {
 
 interface DashboardViewProps {
   summary: DashboardSummary | null;
+  selectedMonth: string;
+  loadingDashboard: boolean;
+  onSelectMonth: (month: string) => void;
   setupProgress: SetupProgress;
   setupGuideReady: boolean;
   onNavigate: (tab: SetupTargetTab | 'dashboard') => void;
+  onOpenPendingOrders: () => void;
+  onOpenOrderById: (orderId: string) => void;
+  onRestockVariant: (variantId: string) => void;
 }
+
+const shiftYearMonth = (yearMonth: string, deltaMonths: number): string => {
+  const [y, m] = yearMonth.split('-').map(Number);
+  if (!y || !m) return getLocalYearMonth();
+  const next = new Date(y, m - 1 + deltaMonths, 1);
+  return getLocalYearMonth(next);
+};
+
+const formatThaiMonth = (yearMonth: string): string => {
+  const [y, m] = yearMonth.split('-').map(Number);
+  if (!y || !m) return yearMonth;
+  return new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
+};
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   summary,
+  selectedMonth,
+  loadingDashboard,
+  onSelectMonth,
   setupProgress,
   setupGuideReady,
-  onNavigate
+  onNavigate,
+  onOpenPendingOrders,
+  onOpenOrderById,
+  onRestockVariant
 }) => {
   const COLORS = ['#047857', '#10b981', '#6ee7b7'];
+  const currentMonth = getLocalYearMonth();
+  const isCurrentMonth = selectedMonth === currentMonth;
 
   if (!summary) {
     return (
@@ -65,15 +94,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-6" id="dashboard-container">
       {/* Page Title */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="dashboard-title">
             ภาพรวมร้าน
           </h1>
           <p className="text-slate-600 text-sm">ยอดขาย กำไร สต็อก และออเดอร์ที่ต้องจัดการ</p>
         </div>
-        <div className="mt-2 md:mt-0 text-xs bg-emerald-50 text-emerald-800 font-mono py-1 px-3 rounded-full border border-emerald-100 self-start">
-          รอบบัญชีปัจจุบัน: {summary.month}
+        <div className="flex flex-wrap items-center gap-1.5 self-start md:self-auto">
+          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, -1))}
+              disabled={loadingDashboard}
+              aria-label="เดือนก่อนหน้า"
+              className="grid size-9 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40"
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+            </button>
+            <span className="min-w-28 px-2 text-center text-xs font-bold text-slate-800 tabular-nums">
+              {loadingDashboard ? 'กำลังโหลด…' : formatThaiMonth(selectedMonth)}
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, 1))}
+              disabled={loadingDashboard || isCurrentMonth}
+              aria-label="เดือนถัดไป"
+              className="grid size-9 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-30"
+            >
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          {!isCurrentMonth && (
+            <button
+              type="button"
+              onClick={() => onSelectMonth(currentMonth)}
+              disabled={loadingDashboard}
+              className="min-h-11 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+            >
+              เดือนนี้
+            </button>
+          )}
         </div>
       </div>
 
@@ -136,21 +197,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Card 4: Pending Task */}
-        <div className="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between" id="kpi-pending">
-          <div className="flex justify-between items-start">
+        {/* Card 4: Pending Task (Clickable) */}
+        <button
+          type="button"
+          onClick={onOpenPendingOrders}
+          className="group bg-white p-4 rounded-2xl shadow-xs border border-slate-100 hover:border-amber-300 hover:bg-amber-50/30 flex flex-col justify-between text-left transition-colors"
+          id="kpi-pending"
+        >
+          <div className="flex w-full justify-between items-start">
             <span className="text-slate-500 text-xs font-medium">ออเดอร์รอดำเนินการ</span>
-            <div className="p-2 bg-amber-50 rounded-lg text-amber-700">
+            <div className="p-2 bg-amber-50 rounded-lg text-amber-700 group-hover:bg-amber-100 transition-colors">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 w-full">
             <h3 className="text-lg md:text-2xl font-bold text-amber-800">
               {summary.pending_orders_count} บิล
             </h3>
-            <p className="text-xs text-slate-400 mt-1">ต้องแพ็คจัดส่งหรือรอรับ</p>
+            <p className="text-xs text-amber-700/80 mt-1 flex items-center gap-0.5 font-medium">
+              ดูรายการรอส่ง <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </p>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Charts Grid */}
@@ -271,19 +339,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     };
 
                     return (
-                      <tr key={order.id} className="hover:bg-slate-50/50">
-                        <td className="py-3 px-3 font-mono text-[10px] font-semibold text-slate-500">
+                      <tr
+                        key={order.id}
+                        onClick={() => onOpenOrderById(order.id)}
+                        className="hover:bg-emerald-50/40 cursor-pointer transition-colors"
+                        title="คลิกเพื่อดูและจัดการบิลนี้"
+                      >
+                        <td className="py-3 px-3 font-mono text-[11px] font-semibold text-emerald-800">
                           {order.id.replace('ord-', '#')}
                         </td>
                         <td className="py-3 px-3">
                           <div className="font-semibold text-slate-700">{order.date}</div>
-                          <div className="text-[10px] text-slate-400">ผ่าน {order.channel === 'fb' ? 'Facebook' : order.channel === 'ig' ? 'Instagram' : 'อื่นๆ'}</div>
+                          <div className="text-[11px] text-slate-500">ผ่าน {order.channel === 'fb' ? 'Facebook' : order.channel === 'ig' ? 'Instagram' : 'อื่นๆ'}</div>
                         </td>
-                        <td className="py-3 px-3 text-right font-semibold text-slate-800">
+                        <td className="py-3 px-3 text-right font-semibold text-slate-800 tabular-nums">
                           ฿{totalVal.toLocaleString()}
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full font-medium ${statusClassMap[order.status]}`}>
+                          <span className={`inline-block text-[11px] px-2.5 py-0.5 rounded-full font-medium ${statusClassMap[order.status]}`}>
                             {statusTextMap[order.status]}
                           </span>
                         </td>
@@ -313,23 +386,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {lowStockVariants.map(variant => (
                 <div 
                   key={variant.id} 
-                  className="flex items-center justify-between p-3 bg-rose-50/40 border border-rose-100/50 rounded-xl"
+                  className="flex items-center justify-between gap-3 p-3 bg-rose-50/40 border border-rose-100/70 rounded-xl"
                 >
-                  <div className="text-xs">
-                    <p className="font-medium text-slate-800">{variant.name}</p>
-                    <p className="text-[10px] text-slate-400 font-mono">ID: {variant.id}</p>
+                  <div className="min-w-0 text-xs">
+                    <p className="font-semibold text-slate-800 truncate">{variant.name}</p>
+                    <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
+                      {variant.qty_in_stock === 0 ? 'หมดสต็อก' : `เหลือ ${variant.qty_in_stock} ชิ้น`}
+                    </p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-rose-600 font-semibold text-sm">
-                      {variant.qty_in_stock} ตัว
-                    </span>
-                    <button 
-                      onClick={() => onNavigate('purchase')}
-                      className="block text-[10px] text-emerald-700 hover:text-emerald-800 underline font-medium mt-0.5"
-                    >
-                      สั่งซื้อรับเข้าเพิ่ม
-                    </button>
-                  </div>
+                  <button 
+                    type="button"
+                    onClick={() => onRestockVariant(variant.id)}
+                    className="shrink-0 min-h-9 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+                  >
+                    + รับเข้าเพิ่ม
+                  </button>
                 </div>
               ))}
             </div>
