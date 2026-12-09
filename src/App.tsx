@@ -57,6 +57,53 @@ const OrdersView = React.lazy(() =>
   import('./components/OrdersView').then((module) => ({ default: module.OrdersView }))
 );
 
+function SliceLoadingSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" className="space-y-4">
+      <span className="sr-only">{label}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className="erp-shimmer h-6 w-40 rounded-lg" />
+          <div className="erp-shimmer h-4 w-56 rounded-lg" />
+        </div>
+        <div className="erp-shimmer h-11 w-32 rounded-xl" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="space-y-2.5 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs"
+          >
+            <div className="erp-shimmer h-3.5 w-20 rounded-md" />
+            <div className="erp-shimmer h-7 w-28 rounded-lg" />
+            <div className="erp-shimmer h-3 w-16 rounded-md" />
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        {[0, 1, 2].map((idx) => (
+          <div
+            key={idx}
+            className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="erp-shimmer h-4 w-36 rounded-md" />
+              <div className="erp-shimmer h-6 w-20 rounded-full" />
+            </div>
+            <div className="erp-shimmer h-4 w-3/4 rounded-md" />
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="erp-shimmer h-5 w-24 rounded-md" />
+              <div className="erp-shimmer h-9 w-24 rounded-xl" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const {
     data,
@@ -227,11 +274,7 @@ export default function App() {
     : [activeTab];
 
   const renderActiveView = () => {
-    const sliceLoading = (label: string) => (
-      <div role="status" className="rounded-2xl border border-bark/10 bg-paper p-6 text-sm text-muted shadow-xs">
-        {label}
-      </div>
-    );
+    const sliceLoading = (label: string) => <SliceLoadingSkeleton label={label} />;
 
     if (activeTab === 'dashboard' && !dashboardSummary) {
       return loadingDashboard ? sliceLoading('กำลังโหลดภาพรวม…') : null;
@@ -345,6 +388,8 @@ export default function App() {
 
   const FinancialsIcon = hideFinancials ? EyeOff : Eye;
   const financialsLabel = hideFinancials ? 'แสดงต้นทุน' : 'ซ่อนต้นทุน';
+  const pendingOrdersCount = dashboardSummary?.pending_orders_count || 0;
+  const pendingOrdersBadge = pendingOrdersCount > 99 ? '99+' : String(pendingOrdersCount);
 
   return (
     <div className="erp min-h-dvh bg-cream font-sans text-ink md:flex" id="app-viewport">
@@ -374,6 +419,7 @@ export default function App() {
         <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="เมนูหลัก" id="desktop-navigation">
           {menuItems.map(({ id, label, icon: Icon }) => {
             const isActive = activeTab === id;
+            const showPendingBadge = id === 'orders' && pendingOrdersCount > 0;
             return (
               <button
                 type="button"
@@ -387,7 +433,20 @@ export default function App() {
                 }`}
               >
                 <Icon className="size-5 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
+                <span className="flex-1 text-left">{label}</span>
+                {showPendingBadge && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold leading-none tabular-nums ${
+                        isActive ? 'bg-paper text-bark' : 'bg-clay text-white'
+                      }`}
+                    >
+                      {pendingOrdersBadge}
+                    </span>
+                    <span className="sr-only"> (รอดำเนินการ {pendingOrdersCount} รายการ)</span>
+                  </>
+                )}
               </button>
             );
           })}
@@ -519,7 +578,7 @@ export default function App() {
               </button>
             </div>
           ))}
-          <Suspense fallback={<div role="status" className="p-4 text-sm text-muted">กำลังเปิดหน้า…</div>}>
+          <Suspense fallback={<SliceLoadingSkeleton label="กำลังเปิดหน้า…" />}>
             {renderActiveView()}
           </Suspense>
         </div>
@@ -532,23 +591,39 @@ export default function App() {
       >
         {menuItems.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
+          const showPendingBadge = id === 'orders' && pendingOrdersCount > 0;
           return (
             <button
               type="button"
               key={id}
               onClick={() => openTab(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors ${
                 isActive
                   ? 'bg-panel text-bark'
                   : 'text-muted hover:bg-panel/60 hover:text-ink'
               }`}
             >
-              <Icon
-                className={`size-5 shrink-0 ${isActive ? 'text-copper' : 'text-muted'}`}
-                aria-hidden="true"
-              />
+              <span className="relative inline-flex items-center justify-center">
+                <Icon
+                  className={`size-5 shrink-0 ${isActive ? 'text-copper' : 'text-muted'}`}
+                  aria-hidden="true"
+                />
+                {showPendingBadge && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-1.5 left-3.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-clay px-1.5 text-xs font-bold leading-none tabular-nums text-white ring-2 ${
+                      isActive ? 'ring-panel' : 'ring-paper'
+                    }`}
+                  >
+                    {pendingOrdersBadge}
+                  </span>
+                )}
+              </span>
               <span>{label}</span>
+              {showPendingBadge && (
+                <span className="sr-only"> (รอดำเนินการ {pendingOrdersCount} รายการ)</span>
+              )}
             </button>
           );
         })}

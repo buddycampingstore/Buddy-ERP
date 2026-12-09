@@ -15,6 +15,7 @@ import {
 import { SetupProgress, SetupTargetTab } from '../lib/setupProgress';
 import {
   Plus,
+  Minus,
   Trash2,
   Calendar,
   Truck,
@@ -63,6 +64,13 @@ interface NewBatchItem {
 
 const MASKED_AMOUNT = '฿ •••••';
 
+const isItemRowInvalid = (item: NewBatchItem) =>
+  !item.variant_id ||
+  !Number.isSafeInteger(item.qty) ||
+  item.qty <= 0 ||
+  item.unit_price === '' ||
+  Number(item.unit_price) < 0;
+
 export const PurchaseView: React.FC<PurchaseViewProps> = ({
   data,
   setupProgress,
@@ -99,7 +107,10 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const [pendingOpenAfterProducts, setPendingOpenAfterProducts] = useState(false);
   const [savingBatch, setSavingBatch] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [submittedWithError, setSubmittedWithError] = useState(false);
   const savingRef = React.useRef(false);
+  const rowRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const pendingScrollIndexRef = React.useRef<number | null>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [historySearch, setHistorySearch] = useState('');
 
@@ -137,6 +148,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
   // --- HANDLERS ---
   const handleAddItemRow = () => {
+    pendingScrollIndexRef.current = items.length;
     setItems((prev) => [
       ...prev,
       { variant_id: '', qty: 1, unit_price: '' }
@@ -154,6 +166,29 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     )));
   };
 
+  const handleStepItemQty = (index: number, delta: number) => {
+    setItems((prev) => prev.map((item, i) => {
+      if (i !== index) return item;
+      const current = Number.isFinite(item.qty) && item.qty > 0 ? Math.trunc(item.qty) : 0;
+      return { ...item, qty: Math.max(1, current + delta) };
+    }));
+  };
+
+  React.useEffect(() => {
+    if (submittedWithError && !items.some(isItemRowInvalid)) {
+      setSubmittedWithError(false);
+      setSaveError('');
+    }
+  }, [items, submittedWithError]);
+
+  React.useEffect(() => {
+    rowRefs.current.length = items.length;
+    const targetIdx = pendingScrollIndexRef.current;
+    if (targetIdx === null) return;
+    pendingScrollIndexRef.current = null;
+    rowRefs.current[targetIdx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [items.length]);
+
   const handleSaveBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     // Double-clicking on a slow connection used to create duplicate batches
@@ -164,11 +199,19 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       setSaveError('รอให้โหลดรายการสินค้าล่าสุดก่อนบันทึก');
       return;
     }
-    if (items.some((item) => !item.variant_id || !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.unit_price === '' || item.unit_price < 0)) {
+    if (!date) {
+      setSaveError('กรุณาเลือกวันที่รับเข้า');
+      return;
+    }
+    const firstInvalidIdx = items.findIndex(isItemRowInvalid);
+    if (firstInvalidIdx !== -1) {
+      setSubmittedWithError(true);
       setSaveError('เลือกสินค้าและกรอกจำนวนกับต้นทุนต่อชิ้นให้ครบทุกแถว');
+      rowRefs.current[firstInvalidIdx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
+    setSubmittedWithError(false);
     savingRef.current = true;
     setSavingBatch(true);
     try {
@@ -185,6 +228,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       if (batchId) {
         alert('บันทึกรับสินค้าเข้าคลังแล้ว');
         setIsAdding(false);
+        setSubmittedWithError(false);
         // Reset form
         setDate(getLocalDate());
         setShippingCost(0);
@@ -230,6 +274,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     }
     setItems([{ variant_id: prefillVariantId, qty: 1, unit_price: '' }]);
     setSaveError('');
+    setSubmittedWithError(false);
     setIsAdding(true);
     onClearPrefill?.();
   }, [ensureProductsLoaded, loadingProducts, onClearPrefill, prefillVariantId, productsLoaded]);
@@ -361,7 +406,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => { setIsAdding(false); setSaveError(''); }}
+              onClick={() => { setIsAdding(false); setSaveError(''); setSubmittedWithError(false); }}
               disabled={savingBatch}
               className="w-full sm:w-auto bg-panel hover:bg-sand/40 disabled:opacity-50 text-bark border border-bark/12 text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-colors"
             >
@@ -374,7 +419,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
       {isAdding ? (
         // ================== STATE: ADD BATCH FORM ==================
-        <form onSubmit={handleSaveBatch} className="space-y-5" id="purchase-form">
+        <form onSubmit={handleSaveBatch} noValidate className="space-y-5" id="purchase-form">
           <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Left column: Batch General details */}
             <div className="min-w-0 bg-paper p-5 rounded-2xl border border-bark/10 shadow-2xs space-y-4 lg:col-span-1">
@@ -511,16 +556,27 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
                     const currentImage = selectedVariant?.image || currentModel?.image || '';
                     const isDuplicateVariant = Boolean(item.variant_id) && (variantRowCounts.get(item.variant_id) || 0) > 1;
+                    const isRowInvalid = submittedWithError && isItemRowInvalid(item);
 
                     return (
                       <div
                         key={idx}
+                        ref={(el) => { rowRefs.current[idx] = el; }}
                         className={`p-3.5 md:p-4 border rounded-2xl space-y-3 transition-colors ${
-                          isDuplicateVariant
-                            ? 'bg-amber-50/75 border-amber-400/80'
-                            : 'bg-cream/80 border-bark/10'
+                          isRowInvalid
+                            ? 'bg-clay/5 border-clay'
+                            : isDuplicateVariant
+                              ? 'bg-amber-50/75 border-amber-400/80'
+                              : 'bg-cream/80 border-bark/10'
                         }`}
                       >
+                        {isRowInvalid && (
+                          <div className="flex items-start gap-2 text-xs font-medium text-clay bg-clay/10 border border-clay/30 rounded-xl px-3 py-2">
+                            <AlertTriangle className="size-4 shrink-0 text-clay mt-0.5" aria-hidden="true" />
+                            <span>กรุณาเลือกสินค้าและกรอกจำนวนกับต้นทุนต่อชิ้นให้ครบถ้วน</span>
+                          </div>
+                        )}
+
                         {isDuplicateVariant && (
                           <div className="flex items-start gap-2 text-xs font-medium text-amber-900 bg-amber-100/80 border border-amber-300/80 rounded-xl px-3 py-2">
                             <AlertTriangle className="size-4 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
@@ -568,26 +624,45 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
-                            {/* Order Quantity */}
-                            <div className="sm:col-span-5">
+                          <div className="grid grid-cols-12 gap-2.5 sm:gap-3 items-end">
+                            {/* Order Quantity Stepper */}
+                            <div className="col-span-7 sm:col-span-5">
                               <label className="block text-xs font-semibold text-muted mb-1">
                                 จำนวน (ชิ้น)
                               </label>
-                              <input
-                                type="number"
-                                min="1"
-                                inputMode="numeric"
-                                aria-label={'จำนวน รายการที่ ' + (idx + 1)}
-                                value={optionalNumberInputValue(item.qty)}
-                                onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
-                                className="w-full min-h-11 text-sm px-3 py-2 bg-paper border border-bark/15 rounded-xl text-ink font-semibold tabular-nums text-left sm:text-center focus:border-copper"
-                                required
-                              />
+                              <div className="flex items-stretch min-h-11 rounded-xl border border-bark/15 bg-paper overflow-hidden focus-within:border-copper">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStepItemQty(idx, -1)}
+                                  disabled={item.qty <= 1}
+                                  aria-label={`ลดจำนวน รายการที่ ${idx + 1}`}
+                                  className="size-11 shrink-0 grid place-items-center bg-panel/70 hover:bg-panel text-bark border-r border-bark/12 disabled:opacity-35 transition-colors"
+                                >
+                                  <Minus className="size-4" aria-hidden="true" />
+                                </button>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  inputMode="numeric"
+                                  aria-label={'จำนวน รายการที่ ' + (idx + 1)}
+                                  value={optionalNumberInputValue(item.qty)}
+                                  onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
+                                  className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-ink font-semibold tabular-nums text-center outline-hidden [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                  required
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleStepItemQty(idx, 1)}
+                                  aria-label={`เพิ่มจำนวน รายการที่ ${idx + 1}`}
+                                  className="size-11 shrink-0 grid place-items-center bg-panel/70 hover:bg-panel text-bark border-l border-bark/12 transition-colors"
+                                >
+                                  <Plus className="size-4" aria-hidden="true" />
+                                </button>
+                              </div>
                             </div>
 
                             {/* Factory price */}
-                            <div className="sm:col-span-5">
+                            <div className="col-span-5 sm:col-span-5">
                               <label className="block text-xs font-semibold text-muted mb-1">
                                 ทุนต่อชิ้น (บาท)
                               </label>
@@ -606,7 +681,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             </div>
 
                             {/* Delete row */}
-                            <div className="col-span-2 sm:col-span-2 flex justify-end">
+                            <div className="col-span-12 sm:col-span-2 flex justify-end">
                               <button
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
@@ -717,7 +792,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => { setIsAdding(false); setSaveError(''); }}
+                  onClick={() => { setIsAdding(false); setSaveError(''); setSubmittedWithError(false); }}
                   disabled={savingBatch}
                   className="min-h-11 px-4 rounded-xl bg-bark2 hover:bg-white/15 disabled:opacity-50 text-sand text-sm font-semibold transition-colors"
                 >

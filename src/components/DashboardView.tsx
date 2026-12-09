@@ -180,10 +180,97 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const isCurrentMonth = selectedMonth === currentMonth;
 
   if (!summary) {
+    const skeletonBars = ['45%', '72%', '56%', '86%', '64%', '78%', '42%'];
     return (
-      <div className="min-h-[360px] flex flex-col items-center justify-center gap-3 rounded-2xl border border-bark/10 bg-paper/80 text-sm font-semibold text-muted">
-        <div className="size-6 rounded-full border-2 border-copper/30 border-t-copper animate-spin" aria-hidden="true" />
-        <span>กำลังโหลดแดชบอร์ด...</span>
+      <div
+        className="space-y-5 md:space-y-6"
+        role="status"
+        aria-live="polite"
+        id="dashboard-skeleton"
+      >
+        <span className="sr-only">กำลังโหลดแดชบอร์ดภาพรวมร้าน...</span>
+
+        {/* Header & Month Switcher Skeleton */}
+        <div
+          className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between pb-3 border-b border-bark/10"
+          aria-hidden="true"
+        >
+          <div className="space-y-2">
+            <div className="h-7 w-36 rounded-xl erp-shimmer" />
+            <div className="h-4 w-64 max-w-full rounded-lg erp-shimmer" />
+          </div>
+          <div className="h-[54px] w-full md:w-72 rounded-2xl border border-bark/10 bg-paper p-1.5 flex items-center justify-between gap-2 shadow-2xs">
+            <div className="h-9 w-20 rounded-xl erp-shimmer" />
+            <div className="h-5 w-20 rounded-lg erp-shimmer" />
+            <div className="h-9 w-20 rounded-xl erp-shimmer" />
+          </div>
+        </div>
+
+        {/* Quick Actions Skeleton */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5" aria-hidden="true">
+          <div className="h-12 sm:w-44 rounded-xl erp-shimmer" />
+          <div className="h-12 sm:w-44 rounded-xl border border-bark/10 bg-paper p-2 flex items-center justify-center">
+            <div className="h-4 w-28 rounded-md erp-shimmer" />
+          </div>
+        </div>
+
+        {/* KPI Cards Skeleton */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" aria-hidden="true">
+          {[0, 1, 2, 3].map(idx => (
+            <div
+              key={idx}
+              className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-4 min-h-[124px]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="h-3.5 w-24 max-w-[70%] rounded-md erp-shimmer" />
+                <div className="size-8 rounded-xl erp-shimmer shrink-0" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-7 w-28 max-w-full rounded-lg erp-shimmer" />
+                <div className="h-3 w-20 rounded-md erp-shimmer" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Charts Skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6" aria-hidden="true">
+          <div className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="size-7 rounded-lg erp-shimmer" />
+                <div className="h-4 w-36 rounded-md erp-shimmer" />
+              </div>
+              <div className="h-3.5 w-16 rounded-md erp-shimmer" />
+            </div>
+            <div className="h-64 rounded-xl border border-bark/8 bg-cream/60 p-4 flex items-end gap-2.5">
+              {skeletonBars.map((height, idx) => (
+                <div
+                  key={idx}
+                  className="flex-1 rounded-t-lg erp-shimmer"
+                  style={{ height }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <div className="size-7 rounded-lg erp-shimmer" />
+              <div className="h-4 w-36 rounded-md erp-shimmer" />
+            </div>
+            <div className="h-60 md:h-64 flex flex-col items-center justify-center gap-5">
+              <div className="size-36 rounded-full erp-shimmer flex items-center justify-center">
+                <div className="size-20 rounded-full bg-paper" />
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="h-3 w-14 rounded-full erp-shimmer" />
+                <div className="h-3 w-14 rounded-full erp-shimmer" />
+                <div className="h-3 w-12 rounded-full erp-shimmer" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -282,7 +369,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" id="kpi-grid">
+      <div
+        className={`grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 transition-opacity duration-200 ${
+          loadingDashboard ? 'opacity-65' : 'opacity-100'
+        }`}
+        aria-busy={loadingDashboard || undefined}
+        id="kpi-grid"
+      >
         {/* Card 1: Monthly Sales */}
         <div
           className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
@@ -433,7 +526,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6" id="charts-grid">
+      <div
+        className={`grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 transition-opacity duration-200 ${
+          loadingDashboard ? 'opacity-65' : 'opacity-100'
+        }`}
+        aria-busy={loadingDashboard || undefined}
+        id="charts-grid"
+      >
         {/* Daily Sales Trend BarChart */}
         <div
           className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col"

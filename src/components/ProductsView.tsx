@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AppData,
   Brand,
@@ -31,7 +31,8 @@ import {
   X,
   ChevronRight,
   ZoomIn,
-  EyeOff
+  EyeOff,
+  Link2
 } from 'lucide-react';
 
 interface ProductsViewProps {
@@ -152,8 +153,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [variantModelId, setVariantModelId] = useState('');
   const [variantStandardSalePrice, setVariantStandardSalePrice] = useState<string>('');
   const [variantImage, setVariantImage] = useState('');
-  const [savingForm, setSavingForm] = useState<'brand' | 'model' | 'variant' | null>(null);
+  const [savingForm, setSavingForm] = useState<'brand' | 'model' | 'variant' | 'variant_next' | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const variantFormRef = useRef<HTMLFormElement>(null);
+  const variantColorInputRef = useRef<HTMLInputElement>(null);
   const { confirm, confirmDialog } = useConfirm();
 
   // Duplicate names fragment the catalog (two "Naturehike" trees, two SKUs of
@@ -237,8 +240,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     }
   };
 
-  const handleSaveVariant = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitVariant = async (keepOpenForNext: boolean) => {
+    if (savingForm || uploadingImage) return;
     const color = variantColor.trim();
     if (!color || !variantModelId) return;
     if (variantImage && isInlineImageData(variantImage)) {
@@ -257,13 +260,21 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       return;
     }
     const priceNum = variantStandardSalePrice ? parseFloat(variantStandardSalePrice) : 0;
-    setSavingForm('variant');
+    const saveAndAddNext = !variantEditId && keepOpenForNext;
+    setSavingForm(saveAndAddNext ? 'variant_next' : 'variant');
     try {
       if (variantEditId) {
         await updateVariant(variantEditId, color, variantModelId, priceNum, variantImage);
         alert('แก้ไขข้อมูลสีเรียบร้อยแล้ว');
       } else {
         await addVariant(variantModelId, color, priceNum, variantImage);
+        if (saveAndAddNext) {
+          alert(`เพิ่มสี "${color}" แล้ว — กรอกสีถัดไปได้เลย`);
+          setVariantColor('');
+          setVariantImage('');
+          requestAnimationFrame(() => variantColorInputRef.current?.focus());
+          return;
+        }
         alert('เพิ่มสีสินค้าเรียบร้อยแล้ว');
       }
       setVariantColor('');
@@ -276,6 +287,29 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       alert(`บันทึกตัวเลือกสินค้าไม่สำเร็จ: ${err.message || err}`);
     } finally {
       setSavingForm(null);
+    }
+  };
+
+  const handleSaveVariant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitVariant(false);
+  };
+
+  const handleSaveAndAddNextVariant = () => {
+    if (!variantFormRef.current?.reportValidity()) return;
+    void submitVariant(true);
+  };
+
+  const handleCopyStorefrontLink = async (modelId: string) => {
+    const url = `${window.location.origin}${import.meta.env.DEV ? '/shop.html' : '/shop'}#p=${encodeURIComponent(modelId)}`;
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API unavailable');
+      }
+      await navigator.clipboard.writeText(url);
+      alert('คัดลอกลิงก์หน้าร้านแล้ว ส่งให้ลูกค้าในแชทได้เลย');
+    } catch {
+      alert(`คัดลอกอัตโนมัติไม่สำเร็จ กรุณาคัดลอกลิงก์นี้แทน: ${url}`);
     }
   };
 
@@ -702,6 +736,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   const detailStockBadge = detailVariant ? getStockBadgeStyle(detailVariant.qty_in_stock) : null;
+  const isSavingVariant = savingForm === 'variant' || savingForm === 'variant_next';
 
   return (
     <div className="space-y-5" id="products-view-container">
@@ -1763,6 +1798,16 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               </div>
             </div>
 
+            {/* Copy Storefront Link CTA */}
+            <button
+              type="button"
+              onClick={() => void handleCopyStorefrontLink(detailVariant.model_id)}
+              className="w-full min-h-11 px-4 bg-cream hover:bg-panel text-bark border border-bark/15 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+            >
+              <Link2 className="w-4 h-4 text-copper" aria-hidden="true" />
+              คัดลอกลิงก์หน้าร้าน
+            </button>
+
             {detailVariant.modelDescription && (
               <div className="bg-cream/80 rounded-2xl border border-bark/8 p-3.5 space-y-1">
                 <span className="text-xs font-semibold text-muted block">รายละเอียดรุ่น</span>
@@ -1974,19 +2019,29 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         title={variantEditId ? 'แก้ไขตัวเลือกสี/สินค้า' : 'เพิ่มตัวเลือกสีสินค้าใหม่'}
         subtitle="ตั้งชื่อสี ราคาขายตั้งต้น และรูปของสีนี้"
         footer={
-          <div className="flex gap-2.5 justify-end">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowVariantForm(false)}
-              disabled={savingForm === 'variant' || uploadingImage}
+              disabled={isSavingVariant || uploadingImage}
               className="min-h-11 px-4 text-sm font-semibold text-muted hover:text-ink hover:bg-panel rounded-xl transition-colors"
             >
               ยกเลิก
             </button>
+            {!variantEditId && (
+              <button
+                type="button"
+                onClick={handleSaveAndAddNextVariant}
+                disabled={activeModels.length === 0 || isSavingVariant || uploadingImage}
+                className="min-h-11 px-4 text-sm font-semibold bg-panel hover:bg-bark/10 text-bark border border-bark/15 disabled:opacity-50 rounded-xl transition-colors"
+              >
+                {savingForm === 'variant_next' ? 'กำลังบันทึก...' : 'บันทึกและเพิ่มสีถัดไป'}
+              </button>
+            )}
             <button
               type="submit"
               form="variant-form"
-              disabled={activeModels.length === 0 || savingForm === 'variant' || uploadingImage}
+              disabled={activeModels.length === 0 || isSavingVariant || uploadingImage}
               className="min-h-11 px-5 text-sm font-semibold bg-copper hover:bg-bark2 disabled:bg-tan/40 text-white rounded-xl transition-colors"
             >
               {savingForm === 'variant' ? 'กำลังบันทึก...' : 'บันทึกข้อมูลสินค้า'}
@@ -1994,7 +2049,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           </div>
         }
       >
-        <form id="variant-form" onSubmit={handleSaveVariant} className="space-y-4">
+        <form ref={variantFormRef} id="variant-form" onSubmit={handleSaveVariant} className="space-y-4">
           {activeModels.length === 0 ? (
             <div className="text-amber-950 text-xs font-medium bg-amber-50 border border-amber-300/70 p-4 rounded-xl space-y-2.5">
               <p>ยังไม่มีรุ่นสินค้า ต้องสร้างแบรนด์และรุ่นก่อนเพิ่มสี/SKU</p>
@@ -2037,6 +2092,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                   ชื่อสี / ตัวเลือกสินค้า
                 </label>
                 <input
+                  ref={variantColorInputRef}
                   id="variant-color-input"
                   type="text"
                   required

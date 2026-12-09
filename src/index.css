@@ -53,6 +53,17 @@
   animation: erp-sheet-up 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes erp-shimmer {
+  0% { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+
+.erp-shimmer {
+  background: linear-gradient(100deg, #f3ebdf 30%, #faf5ec 50%, #f3ebdf 70%);
+  background-size: 200% 100%;
+  animation: erp-shimmer 1.4s ease-in-out infinite;
+}
+
 /* Let the grid size the field. The native iOS theme can oversize padded date inputs. */
 .erp-date-field {
   display: grid;
@@ -88,4 +99,5 @@
 @media (prefers-reduced-motion: reduce) {
   .erp button:active:not(:disabled) { scale: none; }
   .erp-sheet[open] { animation: none; }
+  .erp-shimmer { animation: none; }
 }
