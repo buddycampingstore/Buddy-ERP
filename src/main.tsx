@@ -21,9 +21,9 @@ const classifyToast = (message: string): ToastType => {
 };
 
 const TOAST_STYLES: Record<ToastType, { icon: string; iconClass: string }> = {
-  success: { icon: '✓', iconClass: 'text-emerald-500' },
-  error: { icon: '✕', iconClass: 'text-red-500' },
-  warning: { icon: '⚠', iconClass: 'text-amber-400' },
+  success: { icon: '✓', iconClass: 'bg-moss/20 text-moss' },
+  error: { icon: '✕', iconClass: 'bg-paper/95 text-clay' },
+  warning: { icon: '⚠', iconClass: 'bg-dune/20 text-dune' },
 };
 
 const renderToast = (message?: unknown, type?: ToastType) => {
@@ -38,22 +38,22 @@ const renderToast = (message?: unknown, type?: ToastType) => {
     if (!container) {
       container = document.createElement('div');
       container.id = containerId;
-      container.className = 'fixed inset-x-4 bottom-18 z-100 flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm md:bottom-4';
+      container.className = 'fixed inset-x-4 bottom-20 z-100 flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm md:bottom-4';
       document.body.appendChild(container);
     }
 
     const toast = document.createElement('div');
-    const baseClass = 'bg-slate-900 border border-slate-800 text-white px-4 py-3 rounded-xl shadow-lg font-medium text-sm flex items-center gap-2.5 transition-[opacity,transform] duration-200 motion-reduce:transition-none';
+    const baseClass = 'bg-bark border border-bark2 text-paper px-4 py-3 rounded-2xl shadow-xl font-medium text-sm flex items-center gap-2.5 transition-[opacity,transform] duration-200 motion-reduce:transition-none';
     toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
     toast.className = `${baseClass} translate-y-2 opacity-0`;
 
     const icon = document.createElement('span');
-    icon.className = `${iconClass} font-bold select-none text-sm`;
+    icon.className = `${iconClass} grid size-5 shrink-0 place-items-center rounded-full font-bold select-none text-xs`;
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = iconChar;
 
     const body = document.createElement('span');
-    body.className = 'flex-1';
+    body.className = 'flex-1 leading-snug';
     body.textContent = text;
 
     toast.append(icon, body);

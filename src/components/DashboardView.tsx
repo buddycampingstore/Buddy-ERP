@@ -4,36 +4,38 @@
  */
 
 import React from 'react';
-import { DashboardSummary } from '../types';
+import { DashboardSummary, OrderChannel, OrderStatus } from '../types';
 import { SetupGuide } from './SetupGuide';
 import { SetupProgress, SetupTargetTab } from '../lib/setupProgress';
-import { 
-  TrendingUp, 
-  Package, 
-  ShoppingCart, 
-  DollarSign, 
-  Clock, 
+import {
+  TrendingUp,
+  Package,
+  ShoppingCart,
+  DollarSign,
+  Clock,
   TrendingDown,
   ChevronLeft,
   ChevronRight,
   ArrowUpRight,
-  Plus
+  Plus,
+  EyeOff
 } from 'lucide-react';
 import { getLocalYearMonth } from '../lib/finance';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  ResponsiveContainer, 
-  PieChart, 
-  Pie, 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
   Cell,
   Legend
 } from 'recharts';
 
-interface DashboardViewProps {
+export interface DashboardViewProps {
   summary: DashboardSummary | null;
   selectedMonth: string;
   loadingDashboard: boolean;
@@ -46,7 +48,35 @@ interface DashboardViewProps {
   onRestockVariant: (variantId: string) => void;
   onQuickCreateOrder: () => void;
   onQuickCreatePurchase: () => void;
+  hideFinancials?: boolean;
 }
+
+const CHANNEL_COLORS = ['#9e6c3b', '#36240f', '#ac865f', '#6f5c46'];
+
+const CHANNEL_LABELS: Record<OrderChannel, string> = {
+  fb: 'Facebook',
+  ig: 'Instagram',
+  other: 'อื่นๆ'
+};
+
+const ORDER_STATUS_META: Record<OrderStatus, { label: string; className: string }> = {
+  pending: {
+    label: 'รอยืนยัน',
+    className: 'bg-panel text-muted border border-bark/12'
+  },
+  confirmed: {
+    label: 'แพ็คแล้ว/พร้อมส่ง',
+    className: 'bg-copper/12 text-copper border border-copper/25'
+  },
+  shipped: {
+    label: 'ส่งแล้ว',
+    className: 'bg-caramel/15 text-bark2 border border-caramel/30'
+  },
+  delivered: {
+    label: 'สำเร็จ',
+    className: 'bg-moss/15 text-[#3f6212] border border-moss/35'
+  }
+};
 
 const shiftYearMonth = (yearMonth: string, deltaMonths: number): string => {
   const [y, m] = yearMonth.split('-').map(Number);
@@ -61,6 +91,76 @@ const formatThaiMonth = (yearMonth: string): string => {
   return new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
 };
 
+const formatBaht = (amount: number): string =>
+  `฿${amount.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+
+const formatYAxisTick = (value: number | string): string => {
+  const num = Number(value);
+  if (Number.isNaN(num)) return String(value);
+  if (num >= 1000000) {
+    const m = num / 1000000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (num >= 1000) {
+    const k = num / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return String(num);
+};
+
+interface TooltipEntry {
+  name?: unknown;
+  value?: unknown;
+}
+
+const toNumericValue = (value: unknown): number => {
+  const first = Array.isArray(value) ? value[0] : value;
+  const num = Number(first ?? 0);
+  return Number.isNaN(num) ? 0 : num;
+};
+
+interface SalesTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<TooltipEntry>;
+  label?: React.ReactNode;
+}
+
+const SalesChartTooltip: React.FC<SalesTooltipProps> = ({ active, payload, label }) => {
+  if (!active || !payload || payload.length === 0) return null;
+  const rawValue = toNumericValue(payload[0]?.value);
+  return (
+    <div className="rounded-xl border border-bark2 bg-bark px-3 py-2 text-xs text-paper shadow-lg">
+      <p className="font-medium text-sand tabular-nums">{label}</p>
+      <p className="mt-0.5 text-sm font-bold text-paper tabular-nums">
+        ยอดขาย {formatBaht(rawValue)}
+      </p>
+    </div>
+  );
+};
+
+interface ChannelTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<TooltipEntry>;
+  total: number;
+}
+
+const ChannelChartTooltip: React.FC<ChannelTooltipProps> = ({ active, payload, total }) => {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0];
+  const rawValue = toNumericValue(item?.value);
+  const label = item?.name != null ? String(item.name) : '';
+  const pct = total > 0 ? Math.round((rawValue / total) * 100) : 0;
+  return (
+    <div className="rounded-xl border border-bark2 bg-bark px-3 py-2 text-xs text-paper shadow-lg">
+      <p className="font-medium text-sand">{label}</p>
+      <p className="mt-0.5 text-sm font-bold text-paper tabular-nums">
+        {formatBaht(rawValue)}
+        {total > 0 && <span className="ml-1.5 text-xs font-medium text-sand">({pct}%)</span>}
+      </p>
+    </div>
+  );
+};
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   summary,
   selectedMonth,
@@ -73,16 +173,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenOrderById,
   onRestockVariant,
   onQuickCreateOrder,
-  onQuickCreatePurchase
+  onQuickCreatePurchase,
+  hideFinancials = false
 }) => {
-  const COLORS = ['#047857', '#10b981', '#6ee7b7'];
   const currentMonth = getLocalYearMonth();
   const isCurrentMonth = selectedMonth === currentMonth;
 
   if (!summary) {
     return (
-      <div className="min-h-[360px] flex items-center justify-center text-sm font-semibold text-slate-500">
-        กำลังโหลดแดชบอร์ด...
+      <div className="min-h-[360px] flex flex-col items-center justify-center gap-3 rounded-2xl border border-bark/10 bg-paper/80 text-sm font-semibold text-muted">
+        <div className="size-6 rounded-full border-2 border-copper/30 border-t-copper animate-spin" aria-hidden="true" />
+        <span>กำลังโหลดแดชบอร์ด...</span>
       </div>
     );
   }
@@ -95,47 +196,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const lowStockVariants = summary.low_stock_variants;
   const channelChartData = summary.channel_chart;
   const salesTrendData = summary.daily_sales;
+  const totalChannelSales = channelChartData.reduce((acc, item) => acc + item.value, 0);
+  const hasPendingOrders = summary.pending_orders_count > 0;
 
   return (
-    <div className="space-y-6" id="dashboard-container">
-      {/* Page Title */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
+    <div className="space-y-5 md:space-y-6" id="dashboard-container">
+      {/* Header & Month Switcher */}
+      <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between pb-3 border-b border-bark/10">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="dashboard-title">
+          <h1 className="text-2xl font-bold text-ink tracking-tight" id="dashboard-title">
             ภาพรวมร้าน
           </h1>
-          <p className="text-slate-600 text-sm">ยอดขาย กำไร สต็อก และออเดอร์ที่ต้องจัดการ</p>
+          <p className="text-sm text-muted mt-0.5">
+            ยอดขาย กำไร สต็อก และออเดอร์ที่ต้องจัดการ
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 self-start md:self-auto">
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <div className="inline-flex flex-1 md:flex-initial items-center justify-between rounded-2xl border border-bark/12 bg-paper p-1 shadow-2xs">
             <button
               type="button"
               onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, -1))}
               disabled={loadingDashboard}
               aria-label="เดือนก่อนหน้า"
-              className="grid size-9 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-2 sm:px-3 text-xs font-semibold text-bark whitespace-nowrap transition-colors hover:bg-panel disabled:opacity-35"
             >
-              <ChevronLeft className="size-4" aria-hidden="true" />
+              <ChevronLeft className="size-4 shrink-0 text-copper" aria-hidden="true" />
+              <span>เดือนก่อน</span>
             </button>
-            <span className="min-w-28 px-2 text-center text-xs font-bold text-slate-800 tabular-nums">
+
+            <span className="min-w-20 sm:min-w-28 px-1.5 text-center text-xs sm:text-sm font-bold text-ink tabular-nums whitespace-nowrap">
               {loadingDashboard ? 'กำลังโหลด…' : formatThaiMonth(selectedMonth)}
             </span>
+
             <button
               type="button"
               onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, 1))}
               disabled={loadingDashboard || isCurrentMonth}
               aria-label="เดือนถัดไป"
-              className="grid size-9 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-30"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-2 sm:px-3 text-xs font-semibold text-bark whitespace-nowrap transition-colors hover:bg-panel disabled:opacity-30"
             >
-              <ChevronRight className="size-4" aria-hidden="true" />
+              <span>เดือนถัดไป</span>
+              <ChevronRight className="size-4 shrink-0 text-copper" aria-hidden="true" />
             </button>
           </div>
+
           {!isCurrentMonth && (
             <button
               type="button"
               onClick={() => onSelectMonth(currentMonth)}
               disabled={loadingDashboard}
-              className="min-h-11 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              className="min-h-11 rounded-2xl border border-copper/30 bg-panel px-4 text-xs font-semibold text-bark shadow-2xs transition-colors hover:bg-sand/45 disabled:opacity-40"
             >
               เดือนนี้
             </button>
@@ -144,20 +255,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Quick Actions */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5">
         <button
           type="button"
           onClick={onQuickCreateOrder}
-          className="min-h-11 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-800 flex items-center gap-1.5"
+          className="min-h-12 rounded-xl bg-copper hover:bg-bark2 text-white px-3 sm:px-4 text-xs sm:text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
-          <Plus className="size-4" aria-hidden="true" /> สร้างออเดอร์ใหม่
+          <Plus className="size-4 shrink-0" aria-hidden="true" />
+          <span>สร้างออเดอร์ใหม่</span>
         </button>
         <button
           type="button"
           onClick={onQuickCreatePurchase}
-          className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 flex items-center gap-1.5"
+          className="min-h-12 rounded-xl border border-bark/15 bg-paper text-bark hover:bg-panel px-3 sm:px-4 text-xs sm:text-sm font-semibold shadow-2xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
-          <Plus className="size-4" aria-hidden="true" /> รับสินค้าเข้าคลัง
+          <Plus className="size-4 shrink-0 text-copper" aria-hidden="true" />
+          <span>รับสินค้าเข้าคลัง</span>
         </button>
       </div>
 
@@ -169,107 +282,222 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-grid">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" id="kpi-grid">
         {/* Card 1: Monthly Sales */}
-        <div className="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between" id="kpi-sales">
-          <div className="flex justify-between items-start">
-            <span className="text-slate-500 text-xs font-medium">ยอดขายเดือนนี้</span>
-            <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600">
-              <TrendingUp className="w-4 h-4" />
+        <div
+          className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          id="kpi-sales"
+        >
+          <div className="flex justify-between items-start gap-1.5">
+            <span className="text-xs font-semibold text-muted leading-snug">ยอดขายเดือนนี้</span>
+            <div className="p-2 bg-panel rounded-xl text-copper shrink-0">
+              <TrendingUp className="size-4" aria-hidden="true" />
             </div>
           </div>
-          <div className="mt-3">
-            <h3 className="text-lg md:text-2xl font-bold text-slate-800">
-              ฿{monthSales.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+          <div>
+            <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-ink tabular-nums tracking-tight">
+              {formatBaht(monthSales)}
             </h3>
-            <p className="text-xs text-slate-400 mt-1">ออเดอร์ในรอบ {summary.month}</p>
-          </div>
-        </div>
-
-        {/* Card 2: Monthly Profit */}
-        <div className="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between" id="kpi-profit">
-          <div className="flex justify-between items-start">
-            <span className="text-slate-500 text-xs font-medium">กำไรสุทธิเดือนนี้</span>
-            <div className="p-2 bg-emerald-50 rounded-lg text-emerald-700">
-              <DollarSign className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <h3 className={`text-lg md:text-2xl font-bold ${monthProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-              ฿{monthProfit.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">หักต้นทุน WAC ในบิลเรียบร้อย</p>
-          </div>
-        </div>
-
-        {/* Card 3: Stock Value */}
-        <div className="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between" id="kpi-inventory">
-          <div className="flex justify-between items-start">
-            <span className="text-slate-500 text-xs font-medium">มูลค่าคลังสินค้าปัจจุบัน</span>
-            <div className="p-2 bg-amber-50 rounded-lg text-amber-600">
-              <Package className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <h3 className="text-lg md:text-2xl font-bold text-slate-800">
-              ฿{totalInventoryCost.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              สะสม <span className="font-bold text-amber-600">{totalStockUnits}</span> ตัวในคลัง
+            <p className="text-xs text-muted mt-1 tabular-nums">
+              ออเดอร์ในรอบ {summary.month}
             </p>
           </div>
         </div>
 
-        {/* Card 4: Pending Task (Clickable) */}
+        {/* Card 2: Monthly Profit */}
+        <div
+          className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          id="kpi-profit"
+        >
+          <div className="flex justify-between items-start gap-1.5">
+            <span className="text-xs font-semibold text-muted leading-snug">กำไรสุทธิเดือนนี้</span>
+            <div
+              className={`p-2 rounded-xl shrink-0 ${
+                hideFinancials
+                  ? 'bg-panel text-muted'
+                  : monthProfit >= 0
+                    ? 'bg-moss/15 text-[#3f6212]'
+                    : 'bg-clay/10 text-clay'
+              }`}
+            >
+              {hideFinancials ? (
+                <EyeOff className="size-4" aria-hidden="true" />
+              ) : (
+                <DollarSign className="size-4" aria-hidden="true" />
+              )}
+            </div>
+          </div>
+          <div>
+            {hideFinancials ? (
+              <>
+                <h3
+                  className="text-lg sm:text-xl md:text-2xl font-bold text-muted tracking-wider tabular-nums select-none"
+                  aria-label="ซ่อนกำไรสุทธิ"
+                >
+                  ฿ •••••
+                </h3>
+                <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted">
+                  ซ่อนอยู่
+                </p>
+              </>
+            ) : (
+              <>
+                <h3
+                  className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight ${
+                    monthProfit >= 0 ? 'text-[#3f6212]' : 'text-clay'
+                  }`}
+                >
+                  {formatBaht(monthProfit)}
+                </h3>
+                <p className="text-xs text-muted mt-1">หักต้นทุน WAC ในบิลเรียบร้อย</p>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Card 3: Stock Value & Units */}
+        <div
+          className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          id="kpi-inventory"
+        >
+          <div className="flex justify-between items-start gap-1.5">
+            <span className="text-xs font-semibold text-muted leading-snug">มูลค่าคลังสินค้าปัจจุบัน</span>
+            <div className="p-2 bg-panel rounded-xl text-caramel shrink-0">
+              <Package className="size-4" aria-hidden="true" />
+            </div>
+          </div>
+          <div>
+            {hideFinancials ? (
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h3
+                  className="text-lg sm:text-xl md:text-2xl font-bold text-muted tracking-wider tabular-nums select-none"
+                  aria-label="ซ่อนมูลค่าคลังสินค้า"
+                >
+                  ฿ •••••
+                </h3>
+                <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-medium text-muted">
+                  ซ่อนอยู่
+                </span>
+              </div>
+            ) : (
+              <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-ink tabular-nums tracking-tight">
+                {formatBaht(totalInventoryCost)}
+              </h3>
+            )}
+            <p className="text-xs font-medium text-bark mt-1.5 tabular-nums">
+              สะสม{' '}
+              <span className="font-bold text-copper text-sm tabular-nums">
+                {totalStockUnits.toLocaleString('th-TH')}
+              </span>{' '}
+              ตัวในคลัง
+            </p>
+          </div>
+        </div>
+
+        {/* Card 4: Pending Orders (Clickable) */}
         <button
           type="button"
           onClick={onOpenPendingOrders}
-          className="group bg-white p-4 rounded-2xl shadow-xs border border-slate-100 hover:border-amber-300 hover:bg-amber-50/30 flex flex-col justify-between text-left transition-colors"
+          className={`group p-3.5 sm:p-4 md:p-5 rounded-2xl border shadow-2xs flex flex-col justify-between gap-3 text-left transition-colors min-h-[124px] ${
+            hasPendingOrders
+              ? 'bg-panel/70 border-copper/30 hover:border-copper/60 hover:bg-panel'
+              : 'bg-paper border-bark/10 hover:border-copper/40 hover:bg-panel/50'
+          }`}
           id="kpi-pending"
         >
-          <div className="flex w-full justify-between items-start">
-            <span className="text-slate-500 text-xs font-medium">ออเดอร์รอดำเนินการ</span>
-            <div className="p-2 bg-amber-50 rounded-lg text-amber-700 group-hover:bg-amber-100 transition-colors">
-              <Clock className="w-4 h-4" />
+          <div className="flex w-full justify-between items-start gap-1.5">
+            <span className="text-xs font-semibold text-muted leading-snug">ออเดอร์รอดำเนินการ</span>
+            <div
+              className={`p-2 rounded-xl shrink-0 transition-colors ${
+                hasPendingOrders
+                  ? 'bg-copper/15 text-copper group-hover:bg-copper group-hover:text-white'
+                  : 'bg-panel text-copper group-hover:bg-copper/15'
+              }`}
+            >
+              <Clock className="size-4" aria-hidden="true" />
             </div>
           </div>
-          <div className="mt-3 w-full">
-            <h3 className="text-lg md:text-2xl font-bold text-amber-800">
-              {summary.pending_orders_count} บิล
+          <div className="w-full">
+            <h3
+              className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight ${
+                hasPendingOrders ? 'text-copper' : 'text-ink'
+              }`}
+            >
+              {summary.pending_orders_count.toLocaleString('th-TH')} บิล
             </h3>
-            <p className="text-xs text-amber-700/80 mt-1 flex items-center gap-0.5 font-medium">
-              ดูรายการรอส่ง <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            <p className="text-xs text-bark mt-1 flex items-center gap-0.5 font-semibold group-hover:text-copper transition-colors">
+              ดูรายการรอส่ง <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
             </p>
           </div>
         </button>
       </div>
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="charts-grid">
-        {/* Trend chart card */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs lg:col-span-2 flex flex-col" id="chart-trend-card">
-          <h3 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-emerald-700" />
-            แนวโน้มยอดขายรายวัน
-          </h3>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6" id="charts-grid">
+        {/* Daily Sales Trend BarChart */}
+        <div
+          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col"
+          id="chart-trend-card"
+        >
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper">
+                <TrendingUp className="size-4" aria-hidden="true" />
+              </span>
+              แนวโน้มยอดขายรายวัน
+            </h3>
+            <span className="text-xs font-medium text-muted tabular-nums">
+              {formatThaiMonth(selectedMonth)}
+            </span>
+          </div>
+
           <div className="h-64 w-full flex-1">
             {salesTrendData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={salesTrendData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <Tooltip formatter={(value) => [`฿${value.toLocaleString()}`, 'ยอดขาย']} />
-                  <Bar dataKey="ยอดขาย (บาท)" fill="#047857" radius={[4, 4, 0, 0]} />
+                <BarChart data={salesTrendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#d8bf9d" strokeOpacity={0.55} />
+                  <XAxis
+                    dataKey="date"
+                    stroke="#ac865f"
+                    tick={{ fill: '#6f5c46', fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={{ stroke: '#d8bf9d' }}
+                  />
+                  <YAxis
+                    stroke="#ac865f"
+                    tick={{ fill: '#6f5c46', fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                    width={52}
+                    tickFormatter={formatYAxisTick}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(158, 108, 59, 0.10)' }}
+                    content={({ active, payload, label }) => (
+                      <SalesChartTooltip active={active} payload={payload} label={label} />
+                    )}
+                  />
+                  <Bar
+                    dataKey="ยอดขาย (บาท)"
+                    fill="#9e6c3b"
+                    activeBar={{ fill: '#36240f' }}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 text-sm gap-2">
-                <p>{setupProgress.hasSalesActivity ? 'ยังไม่มีข้อมูลยอดขายในรอบนี้' : 'ยอดขายจะแสดงหลังเปิดบิลแรก'}</p>
+              <div className="h-full flex flex-col items-center justify-center text-center text-muted text-sm gap-3 rounded-xl bg-cream/80 border border-dashed border-bark/15 p-4">
+                <p>
+                  {setupProgress.hasSalesActivity
+                    ? 'ยังไม่มีข้อมูลยอดขายในรอบนี้'
+                    : 'ยอดขายจะแสดงหลังเปิดบิลแรก'}
+                </p>
                 {!setupProgress.hasSalesActivity && setupProgress.activeStockQty > 0 && (
                   <button
                     type="button"
                     onClick={() => onNavigate('orders')}
-                    className="text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                    className="min-h-11 rounded-xl bg-copper px-4 text-xs font-semibold text-white transition-colors hover:bg-bark2"
                   >
                     เปิดบิลขาย
                   </button>
@@ -279,181 +507,271 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Channel break down */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs flex flex-col" id="chart-channel-card">
-          <h3 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-            <ShoppingCart className="w-4 h-4 text-pink-500" />
+        {/* Channel Breakdown PieChart */}
+        <div
+          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          id="chart-channel-card"
+        >
+          <h3 className="text-sm font-bold text-ink mb-4 flex items-center gap-2">
+            <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper">
+              <ShoppingCart className="size-4" aria-hidden="true" />
+            </span>
             สัดส่วนตามช่องทางขาย
           </h3>
-          <div className="h-48 w-full flex-1 flex items-center justify-center">
+
+          <div className="h-60 md:h-64 w-full flex-1 flex items-center justify-center">
             {channelChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={channelChartData}
                     cx="50%"
-                    cy="50%"
-                    innerRadius={45}
-                    outerRadius={65}
+                    cy="46%"
+                    innerRadius={48}
+                    outerRadius={72}
                     paddingAngle={3}
                     dataKey="value"
+                    stroke="#fdfdfd"
+                    strokeWidth={2}
                   >
-                    {channelChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    {channelChartData.map((_, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={CHANNEL_COLORS[index % CHANNEL_COLORS.length]}
+                      />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => [`฿${value.toLocaleString()}`, 'ยอดขาย']} />
-                  <Legend verticalAlign="bottom" height={36} iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
+                  <Tooltip
+                    content={({ active, payload }) => (
+                      <ChannelChartTooltip
+                        active={active}
+                        payload={payload}
+                        total={totalChannelSales}
+                      />
+                    )}
+                  />
+                  <Legend
+                    verticalAlign="bottom"
+                    height={36}
+                    iconType="circle"
+                    iconSize={8}
+                    wrapperStyle={{ fontSize: '12px', color: '#6f5c46' }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className="text-slate-400 text-sm text-center">
-                {setupProgress.hasSalesActivity ? 'ยังไม่มีข้อมูลช่องทางขายในรอบนี้' : 'ช่องทางขายจะแสดงหลังเปิดบิลแรก'}
+              <div className="w-full h-full flex items-center justify-center rounded-xl bg-cream/80 border border-dashed border-bark/15 p-4 text-muted text-sm text-center">
+                {setupProgress.hasSalesActivity
+                  ? 'ยังไม่มีข้อมูลช่องทางขายในรอบนี้'
+                  : 'ช่องทางขายจะแสดงหลังเปิดบิลแรก'}
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Grid for Table Activity & Low stock */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" id="dashboard-activity-grid">
-        {/* Recent Orders Table */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs" id="recent-orders-card">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-emerald-700" />
+      {/* Recent Orders & Low Stock Alerts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6" id="dashboard-activity-grid">
+        {/* Recent Orders */}
+        <div
+          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          id="recent-orders-card"
+        >
+          <div className="flex justify-between items-center gap-2 mb-3">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper">
+                <Clock className="size-4" aria-hidden="true" />
+              </span>
               ออเดอร์ล่าสุด
             </h3>
-            <button 
+            <button
+              type="button"
               onClick={() => onNavigate('orders')}
-              className="text-xs text-emerald-700 hover:underline hover:text-emerald-800 font-medium"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-3 -mr-2 text-xs font-semibold text-copper transition-colors hover:bg-panel hover:text-bark"
             >
-              ดูทั้งหมด
+              <span>ดูทั้งหมด</span>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600 border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 text-slate-400 font-medium bg-slate-50/50">
-                  <th className="py-2 px-3 rounded-l-lg">รหัสบิล</th>
-                  <th className="py-2 px-3">วันที่ / ช่องทาง</th>
-                  <th className="py-2 px-3 text-right">ยอดรวม</th>
-                  <th className="py-2 px-3 text-center rounded-r-lg">สถานะ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {recentOrders.length > 0 ? (
-                  recentOrders.map(order => {
-                    const totalVal = order.total;
-                    
-                    // State coloring
-                    const statusClassMap = {
-                      'pending': 'bg-slate-100 text-slate-600',
-                      'confirmed': 'bg-amber-50 text-amber-600 border border-amber-100',
-                      'shipped': 'bg-blue-50 text-blue-600 border border-blue-100',
-                      'delivered': 'bg-emerald-50 text-emerald-600 border border-emerald-100'
-                    };
 
-                    const statusTextMap = {
-                      'pending': 'รอยืนยัน',
-                      'confirmed': 'แพ็คแล้ว/พร้อมส่ง',
-                      'shipped': 'ส่งแล้ว',
-                      'delivered': 'สำเร็จ'
-                    };
-
-                    return (
-                      <tr
-                        key={order.id}
-                        onClick={() => onOpenOrderById(order.id)}
-                        className="hover:bg-emerald-50/40 cursor-pointer transition-colors"
-                        title="คลิกเพื่อดูและจัดการบิลนี้"
-                      >
-                        <td className="py-3 px-3 font-mono text-[11px] font-semibold text-emerald-800">
-                          {order.id.replace('ord-', '#')}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-700">{order.date}</div>
-                          <div className="text-[11px] text-slate-500">ผ่าน {order.channel === 'fb' ? 'Facebook' : order.channel === 'ig' ? 'Instagram' : 'อื่นๆ'}</div>
-                        </td>
-                        <td className="py-3 px-3 text-right font-semibold text-slate-800 tabular-nums">
-                          ฿{totalVal.toLocaleString()}
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          <span className={`inline-block text-[11px] px-2.5 py-0.5 rounded-full font-medium ${statusClassMap[order.status]}`}>
-                            {statusTextMap[order.status]}
+          {recentOrders.length > 0 ? (
+            <>
+              {/* Mobile compact card list */}
+              <div className="space-y-2.5 md:hidden">
+                {recentOrders.map(order => {
+                  const statusMeta = ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
+                  const channelLabel = CHANNEL_LABELS[order.channel] ?? 'อื่นๆ';
+                  return (
+                    <button
+                      key={order.id}
+                      type="button"
+                      onClick={() => onOpenOrderById(order.id)}
+                      className="w-full min-h-[64px] flex items-center justify-between gap-3 rounded-xl border border-bark/10 bg-cream/70 px-3.5 py-3 text-left transition-colors hover:border-copper/40 hover:bg-panel/60"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-copper tabular-nums">
+                            {order.id.replace('ord-', '#')}
                           </span>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={4} className="text-center py-6 text-slate-400">
-                      {setupProgress.hasSalesActivity ? 'ยังไม่มีออเดอร์ล่าสุด' : 'ยังไม่มีออเดอร์แรก'}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${statusMeta.className}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted tabular-nums truncate">
+                          {order.date} · ผ่าน {channelLabel}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-sm font-bold text-ink tabular-nums">
+                          {formatBaht(order.total)}
+                        </span>
+                        <ChevronRight className="size-4 text-tan" aria-hidden="true" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Desktop / Tablet table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs text-muted border-collapse">
+                  <thead>
+                    <tr className="border-b border-bark/10 bg-panel/65 text-muted font-semibold">
+                      <th className="py-2.5 px-3 rounded-l-xl">รหัสบิล</th>
+                      <th className="py-2.5 px-3">วันที่ / ช่องทาง</th>
+                      <th className="py-2.5 px-3 text-right">ยอดรวม</th>
+                      <th className="py-2.5 px-3 text-center rounded-r-xl">สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-bark/8">
+                    {recentOrders.map(order => {
+                      const statusMeta = ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
+                      const channelLabel = CHANNEL_LABELS[order.channel] ?? 'อื่นๆ';
+                      return (
+                        <tr
+                          key={order.id}
+                          onClick={() => onOpenOrderById(order.id)}
+                          className="hover:bg-panel/50 cursor-pointer transition-colors"
+                          title="คลิกเพื่อดูและจัดการบิลนี้"
+                        >
+                          <td className="py-3 px-3 font-mono text-xs font-bold text-copper tabular-nums whitespace-nowrap">
+                            {order.id.replace('ord-', '#')}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-semibold text-ink tabular-nums">{order.date}</div>
+                            <div className="text-xs text-muted">
+                              ผ่าน {channelLabel}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 text-right text-sm font-bold text-ink tabular-nums whitespace-nowrap">
+                            {formatBaht(order.total)}
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.className}`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <div className="min-h-44 flex flex-col items-center justify-center rounded-xl border border-dashed border-bark/15 bg-cream/80 p-5 text-center text-sm text-muted">
+              {setupProgress.hasSalesActivity ? 'ยังไม่มีออเดอร์ล่าสุด' : 'ยังไม่มีออเดอร์แรก'}
+            </div>
+          )}
         </div>
 
         {/* Low Stock Alerts */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-xs" id="low-stock-card">
-          <h3 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-            <TrendingDown className="w-4 h-4 text-rose-500" />
-            แจ้งเตือนสต็อกเหลือน้อย (≤ 3 ตัว)
-          </h3>
+        <div
+          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          id="low-stock-card"
+        >
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <span className="grid size-7 place-items-center rounded-lg bg-clay/12 text-clay">
+                <TrendingDown className="size-4" aria-hidden="true" />
+              </span>
+              แจ้งเตือนสต็อกเหลือน้อย (≤ 3 ตัว)
+            </h3>
+            {lowStockVariants.length > 0 && (
+              <span className="rounded-full bg-clay/12 px-2.5 py-0.5 text-xs font-bold text-clay tabular-nums">
+                {lowStockVariants.length} รายการ
+              </span>
+            )}
+          </div>
+
           {lowStockVariants.length > 0 ? (
-            <div className="space-y-3">
-              {lowStockVariants.map(variant => (
-                <div 
-                  key={variant.id} 
-                  className="flex items-center justify-between gap-3 p-3 bg-rose-50/40 border border-rose-100/70 rounded-xl"
-                >
-                  <div className="min-w-0 text-xs">
-                    <p className="font-semibold text-slate-800 truncate">{variant.name}</p>
-                    <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
-                      {variant.qty_in_stock === 0 ? 'หมดสต็อก' : `เหลือ ${variant.qty_in_stock} ชิ้น`}
-                    </p>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => onRestockVariant(variant.id)}
-                    className="shrink-0 min-h-9 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+            <div className="space-y-2.5">
+              {lowStockVariants.map(variant => {
+                const isOutOfStock = variant.qty_in_stock === 0;
+                return (
+                  <div
+                    key={variant.id}
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                      isOutOfStock
+                        ? 'bg-clay/10 border-clay/25'
+                        : 'bg-panel/80 border-copper/20'
+                    }`}
                   >
-                    + รับเข้าเพิ่ม
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">{variant.name}</p>
+                      <p
+                        className={`text-xs font-bold mt-0.5 tabular-nums ${
+                          isOutOfStock ? 'text-clay' : 'text-copper'
+                        }`}
+                      >
+                        {isOutOfStock
+                          ? 'หมดสต็อก (0 ชิ้น)'
+                          : `เหลือ ${variant.qty_in_stock.toLocaleString('th-TH')} ชิ้น`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRestockVariant(variant.id)}
+                      className="shrink-0 min-h-11 inline-flex items-center gap-1 rounded-xl border border-copper/30 bg-paper px-3.5 text-xs font-semibold text-bark shadow-2xs transition-colors hover:border-copper hover:bg-copper hover:text-white"
+                    >
+                      <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>รับเข้าเพิ่ม</span>
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ) : (
-            <div className="h-44 flex flex-col items-center justify-center text-center text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-100">
-              <Package className="w-8 h-8 text-slate-300 mb-2" />
+            <div className="min-h-44 flex-1 flex flex-col items-center justify-center text-center text-muted bg-cream/80 rounded-xl border border-dashed border-bark/15 p-5">
+              <Package className="size-8 text-tan mb-2" aria-hidden="true" />
               {setupProgress.activeVariantCount === 0 ? (
                 <>
-                  <p className="text-xs">ยังไม่มีสินค้าให้ติดตามสต็อก</p>
+                  <p className="text-sm font-medium text-muted">ยังไม่มีสินค้าให้ติดตามสต็อก</p>
                   <button
                     type="button"
                     onClick={() => onNavigate('products')}
-                    className="text-[11px] text-emerald-700 hover:text-emerald-800 font-bold mt-1"
+                    className="mt-3 min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors hover:bg-sand/50"
                   >
                     ไปเพิ่มสินค้า
                   </button>
                 </>
               ) : setupProgress.activeStockQty === 0 ? (
                 <>
-                  <p className="text-xs">ยังไม่มีสต็อกพร้อมขาย</p>
+                  <p className="text-sm font-medium text-muted">ยังไม่มีสต็อกพร้อมขาย</p>
                   <button
                     type="button"
                     onClick={() => onNavigate('purchase')}
-                    className="text-[11px] text-emerald-700 hover:text-emerald-800 font-bold mt-1"
+                    className="mt-3 min-h-11 rounded-xl bg-panel px-4 text-xs font-semibold text-bark transition-colors hover:bg-sand/50"
                   >
                     รับสินค้าเข้าคลัง
                   </button>
                 </>
               ) : (
-                <p className="text-xs">สต็อกเพียงพอทุกโมเดล</p>
+                <p className="text-sm font-medium text-muted">สต็อกเพียงพอทุกโมเดล</p>
               )}
             </div>
           )}

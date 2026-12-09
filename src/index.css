@@ -1,12 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
 
-  /* Buddy Camp storefront brand palette (used only by the public shop, but
-     registered here so Tailwind emitsd clean, type-safe utilities: bg-bark,
-     text-copper, border-cream, etc.). Additive — no ERP class references it. */
+  /* Buddy Camp brand palette shared across the storefront and back-office ERP. */
   --color-paper: #fdfdfd;
   --color-cream: #fbf8f3;
   --color-panel: #f3ebdf;
@@ -18,24 +16,42 @@
   --color-ink: #2b1d0e;
   --color-muted: #6f5c46;
   --color-clay: #b4542c;
-  /* Light warm tones that only read on the dark bark surfaces: dune draws the
-     drifting contour lines, sand the supporting text over them. */
+  /* Light warm tones for dark bark surfaces. */
   --color-dune: #c3a179;
   --color-sand: #d8bf9d;
-  /* In-stock signal — the one non-earth hue, reserved for "พร้อมส่ง". */
+  /* In-stock / success signal. */
   --color-moss: #8fbf5a;
 
   --font-display: "Chonburi", "IBM Plex Sans Thai", Georgia, serif;
 }
 
+.erp {
+  -webkit-font-smoothing: antialiased;
+}
+
 .erp :where(button, summary):not(:disabled) { cursor: pointer; }
 
 .erp :where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #047857;
+  outline: 2px solid #9e6c3b;
   outline-offset: 2px;
 }
 
 .erp button:active:not(:disabled) { scale: 0.98; }
+
+@keyframes erp-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.erp-sheet[open] {
+  animation: erp-sheet-up 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 /* Let the grid size the field. The native iOS theme can oversize padded date inputs. */
 .erp-date-field {
@@ -64,11 +80,12 @@
 }
 
 @media (width < 48rem) {
-  .erp-main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .erp-main { padding-bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
   .erp-mobile-nav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom)); }
   .erp :where(input:not([type="checkbox"]):not([type="radio"]), textarea, select) { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .erp button:active:not(:disabled) { scale: none; }
+  .erp-sheet[open] { animation: none; }
 }

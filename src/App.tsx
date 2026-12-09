@@ -3,23 +3,36 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppData } from './hooks/useAppData';
 import logoImg from './assets/images/logo_1782269852938.jpg';
 import { getSetupProgress, type SetupTargetTab } from './lib/setupProgress';
 import { getLocalYearMonth } from './lib/finance';
 import { useConfirm } from './components/ConfirmDialog';
-import { 
-  BarChart2, 
-  Package, 
-  PlusSquare, 
-  ShoppingBag, 
+import {
+  BarChart2,
+  Package,
+  PlusSquare,
+  ShoppingBag,
   LogOut,
-  ExternalLink
+  ExternalLink,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
 type TabType = 'dashboard' | SetupTargetTab;
+
+const HIDE_FINANCIALS_STORAGE_KEY = 'buddy-erp.hide-financials';
+
+const readHideFinancialsPreference = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(HIDE_FINANCIALS_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
 
 const menuItems = [
   { id: 'dashboard', label: 'ภาพรวม', icon: BarChart2 },
@@ -92,6 +105,7 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalYearMonth());
+  const [hideFinancials, setHideFinancials] = useState<boolean>(readHideFinancialsPreference);
   const [prefillPurchaseVariantId, setPrefillPurchaseVariantId] = useState<string | null>(null);
   const [quickOpenPurchase, setQuickOpenPurchase] = useState(false);
   const [quickOpenOrder, setQuickOpenOrder] = useState(false);
@@ -101,9 +115,22 @@ export default function App() {
   const { confirm, confirmDialog } = useConfirm();
   const storefrontHref = import.meta.env.DEV ? '/shop.html' : '/shop';
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HIDE_FINANCIALS_STORAGE_KEY, String(hideFinancials));
+    } catch {
+      // Ignore storage quota or private browsing errors.
+    }
+  }, [hideFinancials]);
+
+  const toggleHideFinancials = useCallback(() => {
+    setHideFinancials((prev) => !prev);
+  }, []);
+
   const handleDirtyChange = useCallback((dirty: boolean) => {
     hasUnsavedFormRef.current = dirty;
   }, []);
+
   const setupProgress = useMemo(
     () => getSetupProgress({
       ...data,
@@ -201,7 +228,7 @@ export default function App() {
 
   const renderActiveView = () => {
     const sliceLoading = (label: string) => (
-      <div role="status" className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+      <div role="status" className="rounded-2xl border border-bark/10 bg-paper p-6 text-sm text-muted shadow-xs">
         {label}
       </div>
     );
@@ -227,6 +254,7 @@ export default function App() {
             onRestockVariant={handleRestockVariant}
             onQuickCreateOrder={handleQuickCreateOrder}
             onQuickCreatePurchase={handleQuickCreatePurchase}
+            hideFinancials={hideFinancials}
           />
         );
       case 'products':
@@ -253,6 +281,8 @@ export default function App() {
             archivedProducts={archivedProducts}
             loadingArchived={loadingArchived}
             archivedError={loadErrors.archived}
+            onRestockVariant={handleRestockVariant}
+            hideFinancials={hideFinancials}
           />
         );
       case 'purchase':
@@ -275,6 +305,7 @@ export default function App() {
             quickOpen={quickOpenPurchase}
             onConsumeQuickOpen={() => setQuickOpenPurchase(false)}
             onDirtyChange={handleDirtyChange}
+            hideFinancials={hideFinancials}
           />
         );
       case 'orders':
@@ -304,6 +335,7 @@ export default function App() {
             quickOpen={quickOpenOrder}
             onConsumeQuickOpen={() => setQuickOpenOrder(false)}
             onDirtyChange={handleDirtyChange}
+            hideFinancials={hideFinancials}
           />
         );
       default:
@@ -311,102 +343,215 @@ export default function App() {
     }
   };
 
-    const logoutButton = (className: string) => (
-    <button type="button" onClick={handleLogout} disabled={signingOut}
-      className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 ${className}`}>
-      <LogOut className="size-4 shrink-0" aria-hidden="true" />
-      <span>{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
-    </button>
-  );
+  const FinancialsIcon = hideFinancials ? EyeOff : Eye;
+  const financialsLabel = hideFinancials ? 'แสดงต้นทุน' : 'ซ่อนต้นทุน';
 
   return (
-    <div className="erp min-h-dvh bg-slate-50 text-slate-900 font-sans md:flex" id="app-viewport">
-      <a href="#main-content-display" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">
+    <div className="erp min-h-dvh bg-cream font-sans text-ink md:flex" id="app-viewport">
+      <a
+        href="#main-content-display"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-xl focus:border focus:border-bark/15 focus:bg-paper focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-lg"
+      >
         ข้ามไปยังเนื้อหา
       </a>
-      <aside className="hidden w-52 shrink-0 border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col lg:w-60" id="desktop-sidebar">
-        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5">
-          <img src={logoImg} alt="" className="size-10 shrink-0 rounded-lg border border-slate-200 object-cover" />
-          <span className="text-base font-bold">Buddy ERP</span>
+
+      <aside
+        className="hidden w-56 shrink-0 border-r border-bark2 bg-bark text-paper md:sticky md:top-0 md:flex md:h-dvh md:flex-col lg:w-64"
+        id="desktop-sidebar"
+      >
+        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+          <img
+            src={logoImg}
+            alt=""
+            className="size-10 shrink-0 rounded-xl border border-white/15 object-cover shadow-xs"
+          />
+          <div className="min-w-0">
+            <span className="block truncate text-base font-bold tracking-tight text-paper">Buddy ERP</span>
+            <span className="block truncate text-xs text-sand/80">Buddy Camping</span>
+          </div>
         </div>
+
         <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="เมนูหลัก" id="desktop-navigation">
-          {menuItems.map(({id, label, icon: Icon}) => (
-            <button type="button" key={id} onClick={() => openTab(id)}
-              aria-current={activeTab === id ? 'page' : undefined}
-              className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${activeTab === id
-                ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
-              <Icon className="size-5 shrink-0" aria-hidden="true" />
-              {label}
-            </button>
-          ))}
+          {menuItems.map(({ id, label, icon: Icon }) => {
+            const isActive = activeTab === id;
+            return (
+              <button
+                type="button"
+                key={id}
+                onClick={() => openTab(id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-copper text-white shadow-xs'
+                    : 'text-sand hover:bg-white/10 hover:text-paper'
+                }`}
+              >
+                <Icon className="size-5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </nav>
-        <div className="space-y-1 border-t border-slate-100 p-3">
+
+        <div className="space-y-1.5 border-t border-white/10 p-3">
+          <button
+            type="button"
+            onClick={toggleHideFinancials}
+            aria-pressed={hideFinancials}
+            className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium transition-colors ${
+              hideFinancials
+                ? 'bg-white/14 text-paper ring-1 ring-copper/60'
+                : 'text-sand hover:bg-white/10 hover:text-paper'
+            }`}
+          >
+            <FinancialsIcon className="size-4 shrink-0 text-dune" aria-hidden="true" />
+            <span>{financialsLabel}</span>
+          </button>
+
           <a
             href={storefrontHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium text-sand transition-colors hover:bg-white/10 hover:text-paper"
           >
-            <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+            <ExternalLink className="size-4 shrink-0 text-dune" aria-hidden="true" />
             <span>เปิดดูหน้าร้าน</span>
           </a>
-          {logoutButton('w-full')}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={signingOut}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium text-sand/85 transition-colors hover:bg-white/10 hover:text-paper disabled:opacity-50"
+          >
+            <LogOut className="size-4 shrink-0" aria-hidden="true" />
+            <span>{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
+          </button>
         </div>
       </aside>
 
-      <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 md:hidden" id="mobile-header">
+      <header
+        className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-bark/10 bg-paper/95 px-3.5 py-2 backdrop-blur-md md:hidden"
+        id="mobile-header"
+      >
         <div className="flex min-w-0 items-center gap-2">
-          <img src={logoImg} alt="" className="size-8 shrink-0 rounded-lg border border-slate-200 object-cover" />
-          <span className="truncate text-sm font-bold">Buddy ERP</span>
+          <img
+            src={logoImg}
+            alt=""
+            className="size-8 shrink-0 rounded-lg border border-bark/12 object-cover"
+          />
+          <span className="truncate text-sm font-bold text-ink">Buddy ERP</span>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleHideFinancials}
+            aria-pressed={hideFinancials}
+            className={`flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+              hideFinancials
+                ? 'bg-panel text-bark ring-1 ring-copper/45'
+                : 'text-muted hover:bg-panel hover:text-ink'
+            }`}
+          >
+            <FinancialsIcon className="size-4 shrink-0 text-copper" aria-hidden="true" />
+            <span>{financialsLabel}</span>
+          </button>
+
           <a
             href={storefrontHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50"
+            className="flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-copper transition-colors hover:bg-panel"
           >
             <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
             <span>หน้าร้าน</span>
           </a>
-          {logoutButton('shrink-0')}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={signingOut}
+            aria-label={signingOut ? 'กำลังออกจากระบบ' : 'ออกจากระบบ'}
+            title="ออกจากระบบ"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-medium text-muted transition-colors hover:bg-panel hover:text-ink disabled:opacity-50 sm:px-3"
+          >
+            <LogOut className="size-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
+          </button>
         </div>
       </header>
 
-      <main className="erp-main min-w-0 flex-1 px-4 pt-6 md:px-6 md:py-8 lg:px-8" id="main-content-display" tabIndex={-1}>
+      <main
+        className="erp-main min-w-0 flex-1 px-4 pt-5 md:px-6 md:py-8 lg:px-8"
+        id="main-content-display"
+        tabIndex={-1}
+      >
         <div className="mx-auto max-w-6xl">
-          {logoutError && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง</p>}
-          {errorTargets.map(target => loadErrors[target] && (
-            <div key={target} className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+          {logoutError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl border border-clay/25 bg-clay/8 p-3.5 text-sm font-medium text-clay"
+            >
+              ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง
+            </p>
+          )}
+          {errorTargets.map((target) => loadErrors[target] && (
+            <div
+              key={target}
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-clay/25 bg-clay/8 px-4 py-3.5 text-sm text-ink"
+            >
               <div>
-                <p role="alert" className="font-semibold">โหลดข้อมูล{menuItems.find(item => item.id === target)?.label}ไม่สำเร็จ</p>
-                <details className="mt-1 text-xs">
-                  <summary className="cursor-pointer">รายละเอียด</summary>
+                <p role="alert" className="font-semibold text-clay">
+                  โหลดข้อมูล{menuItems.find((item) => item.id === target)?.label}ไม่สำเร็จ
+                </p>
+                <details className="mt-1 text-xs text-muted">
+                  <summary className="cursor-pointer font-medium">รายละเอียด</summary>
                   <p className="mt-1 wrap-anywhere">{loadErrors[target]}</p>
                 </details>
               </div>
-              <button type="button" onClick={() => void retry[target]()}
-                className="min-h-11 rounded-lg border border-rose-200 bg-white px-3 font-semibold transition-colors hover:bg-rose-100">
+              <button
+                type="button"
+                onClick={() => void retry[target]()}
+                className="min-h-11 rounded-xl border border-clay/30 bg-paper px-3.5 text-sm font-semibold text-clay transition-colors hover:bg-panel"
+              >
                 โหลดข้อมูลใหม่
               </button>
             </div>
           ))}
-          <Suspense fallback={<div role="status" className="p-4 text-sm text-slate-600">กำลังเปิดหน้า…</div>}>
+          <Suspense fallback={<div role="status" className="p-4 text-sm text-muted">กำลังเปิดหน้า…</div>}>
             {renderActiveView()}
           </Suspense>
         </div>
       </main>
 
-      <nav className="erp-mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-slate-200 bg-white px-2 pt-1.5 md:hidden" aria-label="เมนูหลัก" id="mobile-bottom-nav">
-        {menuItems.map(({id, label, icon: Icon}) => (
-          <button type="button" key={id} onClick={() => openTab(id)}
-            aria-current={activeTab === id ? 'page' : undefined}
-            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === id
-              ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-slate-100'}`}>
-            <Icon className="size-5 shrink-0" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+      <nav
+        className="erp-mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-bark/10 bg-paper/95 px-2 pt-1.5 backdrop-blur-md md:hidden"
+        aria-label="เมนูหลัก"
+        id="mobile-bottom-nav"
+      >
+        {menuItems.map(({ id, label, icon: Icon }) => {
+          const isActive = activeTab === id;
+          return (
+            <button
+              type="button"
+              key={id}
+              onClick={() => openTab(id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-semibold transition-colors ${
+                isActive
+                  ? 'bg-panel text-bark'
+                  : 'text-muted hover:bg-panel/60 hover:text-ink'
+              }`}
+            >
+              <Icon
+                className={`size-5 shrink-0 ${isActive ? 'text-copper' : 'text-muted'}`}
+                aria-hidden="true"
+              />
+              <span>{label}</span>
+            </button>
+          );
+        })}
       </nav>
       {confirmDialog}
     </div>

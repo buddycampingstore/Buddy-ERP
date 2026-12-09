@@ -67,10 +67,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   if (!isSupabaseConfigured) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-white border border-amber-200 rounded-xl p-6 shadow-sm space-y-3">
-          <h1 className="text-lg font-bold text-slate-900">Supabase ยังไม่ได้ตั้งค่า</h1>
-          <p className="text-sm text-slate-600">
+      <div className="erp flex min-h-dvh items-center justify-center bg-cream p-6 font-sans text-ink">
+        <div className="w-full max-w-md space-y-3 rounded-3xl border border-copper/25 bg-paper p-6 shadow-sm">
+          <h1 className="text-lg font-bold text-ink">Supabase ยังไม่ได้ตั้งค่า</h1>
+          <p className="text-sm leading-relaxed text-muted">
             กรุณาเพิ่ม `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY` ใน local `.env` และ Vercel Environment Variables
           </p>
         </div>
@@ -80,7 +80,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm font-semibold text-slate-600">
+      <div className="erp flex min-h-dvh items-center justify-center bg-cream p-6 font-sans text-sm font-semibold text-muted">
         กำลังตรวจสอบสถานะเข้าสู่ระบบ...
       </div>
     );
@@ -88,53 +88,67 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <form onSubmit={handleLogin} className="w-full max-w-sm bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-5">
-          <div className="space-y-2">
-            <div className="w-11 h-11 rounded-xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center">
-              <img src={logoImg} alt="Buddy ERP Logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+      <div className="erp flex min-h-dvh items-center justify-center bg-cream p-5 font-sans text-ink">
+        <form
+          onSubmit={handleLogin}
+          className="w-full max-w-sm space-y-5 rounded-3xl border border-bark/12 bg-paper p-6 shadow-sm sm:p-7"
+        >
+          <div className="space-y-3">
+            <div className="flex size-12 items-center justify-center overflow-hidden rounded-2xl border border-bark/12 bg-panel shadow-xs">
+              <img
+                src={logoImg}
+                alt="Buddy ERP Logo"
+                className="h-full w-full object-cover"
+                referrerPolicy="no-referrer"
+              />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">เข้าสู่ระบบ Buddy ERP</h1>
+              <h1 className="text-xl font-bold text-ink">เข้าสู่ระบบ Buddy ERP</h1>
+              <p className="mt-1 text-xs text-muted">ระบบจัดการสต็อกและออเดอร์ Buddy Camping</p>
             </div>
           </div>
 
           <div className="space-y-4">
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="block text-sm font-semibold text-ink">
               อีเมล
               <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-emerald-700"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-copper"
               />
             </label>
-            <label className="block text-sm font-semibold text-slate-700">
+            <label className="block text-sm font-semibold text-ink">
               รหัสผ่าน
               <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-emerald-700"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3.5 py-2.5 text-base font-normal text-ink placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-copper"
               />
             </label>
           </div>
 
           {authError && (
-            <p role="alert" className="text-sm text-rose-800 bg-rose-50 border border-rose-100 rounded-lg p-3">{authError}</p>
+            <p
+              role="alert"
+              className="rounded-xl border border-clay/25 bg-clay/8 p-3 text-sm font-medium text-clay"
+            >
+              {authError}
+            </p>
           )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white text-sm font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-copper px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-bark2 disabled:bg-bark/25"
           >
-            <LogIn className="w-4 h-4" />
-            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+            <LogIn className="size-4" aria-hidden="true" />
+            <span>{submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}</span>
           </button>
         </form>
       </div>

@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useId, useRef, useState } from 'react';
-import { getLocalDate } from '../lib/finance';
+import React, { useEffect, useRef, useState } from 'react';
+import { getLocalDate, getOrderCogs, getOrderProfit, getOrderRevenue, getOrderSubtotal } from '../lib/finance';
 import { ProductPicker, getProductOptions, type ProductOption } from './ProductPicker';
+import { BottomSheet } from './BottomSheet';
 import {
   AppData,
   Customer,
+  Order,
   OrderChannel,
   OrderStatus,
   Delivery,
@@ -16,7 +18,6 @@ import {
   DeliveryType,
   OrderPageFilters
 } from '../types';
-import { getOrderProfit, getOrderRevenue, getOrderSubtotal } from '../lib/finance';
 import { SetupProgress, SetupTargetTab } from '../lib/setupProgress';
 import { ImageLightbox } from './ImageLightbox';
 import { useConfirm } from './ConfirmDialog';
@@ -32,8 +33,14 @@ import {
   ShoppingBag,
   Users,
   Image as ImageIcon,
-  X
+  X,
+  ChevronRight,
+  Package,
+  Calendar,
+  EyeOff
 } from 'lucide-react';
+
+const MASKED_AMOUNT = '฿ •••••';
 
 function CustomerPicker({
   customers,
@@ -46,10 +53,9 @@ function CustomerPicker({
   onChange: (value: string) => void;
   onUpdateCustomer: (id: string, customerData: Omit<Customer, 'id'>) => Promise<void>;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const titleId = useId();
+  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Omit<Customer, 'id'>>({ name: '', phone: '', facebook: '', note: '' });
@@ -65,11 +71,24 @@ function CustomerPicker({
       )
     : customers;
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => {
+      searchRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
+
   const open = () => {
     setQuery('');
     setEditingCustomerId(null);
-    dialogRef.current?.showModal();
-    searchRef.current?.focus();
+    setIsOpen(true);
+  };
+
+  const close = () => {
+    setIsOpen(false);
+    setEditingCustomerId(null);
+    window.setTimeout(() => triggerRef.current?.focus(), 0);
   };
 
   const startEdit = (customer: Customer) => {
@@ -107,143 +126,137 @@ function CustomerPicker({
         type="button"
         onClick={open}
         aria-haspopup="dialog"
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-medium text-slate-800 transition-colors hover:border-emerald-700 hover:bg-white"
+        aria-expanded={isOpen}
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-bark/15 bg-cream px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-copper hover:bg-paper"
       >
-        <Search className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
+        <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
         <span className="truncate">
           {selected ? `${selected.name}${selected.phone ? ` (${selected.phone})` : ''}` : 'ลูกค้าทั่วไป / ไม่ระบุชื่อ'}
         </span>
       </button>
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        onClose={() => { setEditingCustomerId(null); triggerRef.current?.focus(); }}
-        onClick={e => { if (e.target === e.currentTarget) dialogRef.current?.close(); }}
-        className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[min(36rem,82dvh)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 open:flex backdrop:bg-slate-950/50"
-      >
-        <div className="p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id={titleId} className="text-base font-bold">เลือกลูกค้า</h2>
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-              aria-label="ปิดหน้าต่างเลือกลูกค้า"
-              className="grid size-10 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100"
-            >
-              <X className="size-5" aria-hidden="true" />
-            </button>
+
+      <BottomSheet
+        open={isOpen}
+        onClose={close}
+        title="เลือกลูกค้า"
+        subtitle={`รายชื่อลูกค้าทั้งหมด ${customers.length.toLocaleString('th-TH')} ราย`}
+        maxWidthClass="max-w-lg"
+        headerExtra={
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="search"
+              inputMode="search"
+              aria-label="ค้นหาชื่อ เบอร์โทร หรือ Facebook ลูกค้า"
+              placeholder="ค้นหาชื่อ เบอร์โทร หรือ Facebook"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+              className="min-h-11 w-full rounded-xl border border-bark/15 bg-cream pl-9 pr-3 text-sm text-ink placeholder:text-muted outline-hidden focus:border-copper focus:bg-paper"
+            />
           </div>
-          <input
-            ref={searchRef}
-            type="search"
-            inputMode="search"
-            aria-label="ค้นหาชื่อ เบอร์โทร หรือ Facebook ลูกค้า"
-            placeholder="ค้นหาชื่อ เบอร์โทร หรือ Facebook"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
-            className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm placeholder:text-slate-500"
-          />
-        </div>
-        <ul className="min-h-0 divide-y divide-slate-100 overflow-y-auto overscroll-contain border-t border-slate-100 px-2 py-1">
-          <li>
-            <button
-              type="button"
-              aria-pressed={value === 'general'}
-              onClick={() => { onChange('general'); dialogRef.current?.close(); }}
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 aria-pressed:bg-emerald-50"
-            >
-              {value === 'general' && <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
-              <span className="font-medium">ลูกค้าทั่วไป / ไม่ระบุชื่อ</span>
-            </button>
-          </li>
-          {matches.length === 0 ? (
-            <li className="px-3 py-4 text-sm text-slate-500" role="status">ไม่พบลูกค้าที่ค้นหา</li>
-          ) : matches.map(c => (
-            <li key={c.id} className="py-0.5">
-              {editingCustomerId === c.id ? (
-                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
-                  <input
-                    type="text"
-                    value={editDraft.name}
-                    onChange={e => setEditDraft(prev => ({ ...prev, name: e.target.value }))}
-                    placeholder="ชื่อลูกค้า"
-                    className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={editDraft.phone}
-                      onChange={e => setEditDraft(prev => ({ ...prev, phone: e.target.value }))}
-                      placeholder="เบอร์โทร"
-                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={editDraft.facebook}
-                      onChange={e => setEditDraft(prev => ({ ...prev, facebook: e.target.value }))}
-                      placeholder="Facebook / ช่องทาง"
-                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
-                    />
-                  </div>
-                  <input
-                    type="text"
-                    value={editDraft.note}
-                    onChange={e => setEditDraft(prev => ({ ...prev, note: e.target.value }))}
-                    placeholder="หมายเหตุ"
-                    className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditingCustomerId(null)}
-                      className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600"
-                    >
-                      ยกเลิก
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingEdit}
-                      onClick={() => void saveEdit(c.id)}
-                      className="min-h-9 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white disabled:bg-slate-300"
-                    >
-                      {savingEdit ? 'กำลังบันทึก...' : 'บันทึก'}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    aria-pressed={value === c.id}
-                    onClick={() => { onChange(c.id); dialogRef.current?.close(); }}
-                    className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 aria-pressed:bg-emerald-50"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      {value === c.id && <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
-                      <span className="truncate font-medium text-slate-800">{c.name}</span>
-                    </span>
-                    {(c.phone || c.facebook) && (
-                      <span className="shrink-0 text-xs text-slate-500 truncate max-w-32">
-                        {c.phone || c.facebook}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(c)}
-                    aria-label={`แก้ไขข้อมูล ${c.name}`}
-                    title="แก้ไขข้อมูลลูกค้า"
-                    className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-emerald-700"
-                  >
-                    <Edit3 className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
+        }
+      >
+        <ul className="divide-y divide-bark/10 rounded-2xl border border-bark/10 bg-paper">
+            <li>
+              <button
+                type="button"
+                aria-pressed={value === 'general'}
+                onClick={() => { onChange('general'); close(); }}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-t-2xl px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-cream aria-pressed:bg-panel"
+              >
+                {value === 'general' && <Check className="size-4 shrink-0 text-copper" aria-hidden="true" />}
+                <span className="font-semibold text-ink">ลูกค้าทั่วไป / ไม่ระบุชื่อ</span>
+              </button>
             </li>
-          ))}
-        </ul>
-      </dialog>
+            {matches.length === 0 ? (
+              <li className="px-4 py-6 text-center text-sm text-muted" role="status">ไม่พบลูกค้าที่ค้นหา</li>
+            ) : matches.map(c => (
+              <li key={c.id} className="p-1.5">
+                {editingCustomerId === c.id ? (
+                  <div className="space-y-2.5 rounded-xl border border-copper/30 bg-panel/70 p-3">
+                    <input
+                      type="text"
+                      value={editDraft.name}
+                      onChange={e => setEditDraft(prev => ({ ...prev, name: e.target.value }))}
+                      placeholder="ชื่อลูกค้า"
+                      className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
+                    />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={editDraft.phone}
+                        onChange={e => setEditDraft(prev => ({ ...prev, phone: e.target.value }))}
+                        placeholder="เบอร์โทร"
+                        className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
+                      />
+                      <input
+                        type="text"
+                        value={editDraft.facebook}
+                        onChange={e => setEditDraft(prev => ({ ...prev, facebook: e.target.value }))}
+                        placeholder="Facebook / ช่องทาง"
+                        className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={editDraft.note}
+                      onChange={e => setEditDraft(prev => ({ ...prev, note: e.target.value }))}
+                      placeholder="หมายเหตุ"
+                      className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
+                    />
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCustomerId(null)}
+                        className="min-h-11 rounded-xl border border-bark/15 bg-paper px-3.5 text-xs font-semibold text-muted hover:bg-cream hover:text-ink"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingEdit}
+                        onClick={() => void saveEdit(c.id)}
+                        className="min-h-11 rounded-xl bg-copper px-4 text-xs font-bold text-white hover:bg-caramel disabled:opacity-50"
+                      >
+                        {savingEdit ? 'กำลังบันทึก...' : 'บันทึก'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={value === c.id}
+                      onClick={() => { onChange(c.id); close(); }}
+                      className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-cream aria-pressed:bg-panel"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {value === c.id && <Check className="size-4 shrink-0 text-copper" aria-hidden="true" />}
+                        <span className="truncate font-semibold text-ink">{c.name}</span>
+                      </span>
+                      {(c.phone || c.facebook) && (
+                        <span className="max-w-36 shrink-0 truncate text-xs text-muted tabular-nums">
+                          {c.phone || c.facebook}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(c)}
+                      aria-label={`แก้ไขข้อมูล ${c.name}`}
+                      title="แก้ไขข้อมูลลูกค้า"
+                      className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-panel hover:text-copper"
+                    >
+                      <Edit3 className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+      </BottomSheet>
     </>
   );
 }
@@ -294,6 +307,7 @@ interface OrdersViewProps {
   quickOpen?: boolean;
   onConsumeQuickOpen?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  hideFinancials?: boolean;
 }
 
 interface NewOrderItem {
@@ -301,6 +315,18 @@ interface NewOrderItem {
   qty: number;
   sale_price: number;
   discount: number;
+}
+
+interface GroupedOrderLine {
+  key: string;
+  sample: Order['items'][number];
+  qty: number;
+  totalFinalPrice: number;
+  totalWac: number;
+  displayBrandName: string;
+  displayModelName: string;
+  displayVariantColor: string;
+  itemImage: string;
 }
 
 export const OrdersView: React.FC<OrdersViewProps> = ({
@@ -326,7 +352,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   loadingProducts,
   quickOpen,
   onConsumeQuickOpen,
-  onDirtyChange
+  onDirtyChange,
+  hideFinancials = false
 }) => {
   const { confirm, confirmDialog } = useConfirm();
 
@@ -334,12 +361,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const modelById = React.useMemo(() => new Map(data.models.map((model) => [model.id, model])), [data.models]);
   const variantById = React.useMemo(() => new Map(data.variants.map((variant) => [variant.id, variant])), [data.variants]);
   const deliveryByOrderId = React.useMemo(() => new Map(data.deliveries.map((delivery) => [delivery.order_id, delivery])), [data.deliveries]);
+
   // Precompute per-order totals once instead of reducing over order.items on
   // every render of every card.
   const orderFinanceById = React.useMemo(
     () => new Map(data.orders.map((order) => [order.id, {
       subtotal: getOrderSubtotal(order),
       revenue: getOrderRevenue(order),
+      cogs: getOrderCogs(order),
       profit: getOrderProfit(order)
     }])),
     [data.orders]
@@ -350,18 +379,60 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     [data.brands, data.models, data.variants, data.stockSummary]
   );
 
+  const groupOrderItems = React.useCallback((order: Order): GroupedOrderLine[] => {
+    const groupedLines: GroupedOrderLine[] = [];
+    const lineIndex = new Map<string, number>();
+
+    order.items.forEach(oi => {
+      const key = `${oi.variant_id}|${oi.final_price}|${oi.model_name_snapshot}|${oi.variant_color_snapshot}`;
+      const existingIdx = lineIndex.get(key);
+      if (existingIdx !== undefined) {
+        groupedLines[existingIdx].qty += 1;
+        groupedLines[existingIdx].totalFinalPrice += Number(oi.final_price || 0);
+        groupedLines[existingIdx].totalWac += Number(oi.wac_at_sale || 0);
+      } else {
+        const variant = variantById.get(oi.variant_id);
+        const model = variant ? modelById.get(variant.model_id) : null;
+        const brand = model ? brandById.get(model.brand_id) : null;
+        lineIndex.set(key, groupedLines.length);
+        groupedLines.push({
+          key,
+          sample: oi,
+          qty: 1,
+          totalFinalPrice: Number(oi.final_price || 0),
+          totalWac: Number(oi.wac_at_sale || 0),
+          displayBrandName: brand?.name || oi.brand_name_snapshot || 'สินค้า',
+          displayModelName: model?.name || oi.model_name_snapshot || 'สินค้าเดิม',
+          displayVariantColor: variant?.color || oi.variant_color_snapshot || '-',
+          itemImage: variant?.image || model?.image || ''
+        });
+      }
+    });
+
+    return groupedLines;
+  }, [brandById, modelById, variantById]);
+
   const [isAdding, setIsAdding] = useState(false);
   const [openingForm, setOpeningForm] = useState(false);
   const [pendingOpenAfterProducts, setPendingOpenAfterProducts] = useState(false);
   const [searchDraft, setSearchDraft] = useState(orderFilters.search);
+
+  // --- ORDER DETAIL BOTTOM SHEET STATE ---
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [editingDeliveryOrderId, setEditingDeliveryOrderId] = useState<string | null>(null);
   const [trackingNo, setTrackingNo] = useState('');
   const [pickupDate, setPickupDate] = useState('');
   const [deliveryStatus, setDeliveryStatus] = useState<DeliveryStatus>('pending');
+  const deliverySectionRef = useRef<HTMLDivElement>(null);
 
   // --- IMAGE LIGHTBOX STATE ---
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState<string>('');
+
+  const selectedOrder = React.useMemo(
+    () => (selectedOrderId ? data.orders.find(o => o.id === selectedOrderId) ?? null : null),
+    [data.orders, selectedOrderId]
+  );
 
   React.useEffect(() => {
     setSearchDraft(orderFilters.search);
@@ -416,6 +487,24 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setDeliveryStatus(presetStatus ?? delivery?.status ?? 'pending');
   };
 
+  const openOrderDetail = (orderId: string) => {
+    setSelectedOrderId(orderId);
+    setEditingDeliveryOrderId(null);
+  };
+
+  const openOrderDetailForDispatch = (orderId: string) => {
+    setSelectedOrderId(orderId);
+    startEditDelivery(orderId, 'dispatched');
+    window.setTimeout(() => {
+      deliverySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+  };
+
+  const closeOrderDetail = () => {
+    setSelectedOrderId(null);
+    setEditingDeliveryOrderId(null);
+  };
+
   const handleSaveDeliveryInfo = async (orderId: string) => {
     if (savingDelivery) return;
     const currentStatus = deliveryByOrderId.get(orderId)?.status || 'pending';
@@ -458,6 +547,25 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       alert(`อัปเดตสถานะไม่สำเร็จ: ${err.message || err}`);
     } finally {
       setUpdatingStatusOrderId(null);
+    }
+  };
+
+  const handleDeleteOrder = async (order: Order) => {
+    const ok = await confirm({
+      title: `ลบออเดอร์ #${order.id.replace('ord-', '').slice(0, 8)}`,
+      message: `ต้องการลบออเดอร์นี้และคืนสต็อก ${order.items.length} ชิ้นกลับเข้าคลังหรือไม่?`,
+      confirmLabel: 'ลบออเดอร์และคืนสต็อก',
+      tone: 'danger'
+    });
+    if (!ok) return;
+    try {
+      await deleteOrder(order.id);
+      if (selectedOrderId === order.id) {
+        closeOrderDetail();
+      }
+      alert('ลบออเดอร์และคืนสต็อกเรียบร้อยแล้ว');
+    } catch (err: any) {
+      alert(`ลบออเดอร์ไม่สำเร็จ: ${err.message || err}`);
     }
   };
 
@@ -531,6 +639,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setGlobalDiscount(0);
     setShippingFee(0);
     setShippingCost(0);
+    setShowCustomerForm(false);
     setItems([{ variant_id: '', qty: 1, sale_price: 0, discount: 0 }]);
   };
 
@@ -554,6 +663,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     });
     const lines = Array.from(lineMap.values());
 
+    if (!productsLoaded && !loadingProducts) {
+      void ensureProductsLoaded();
+    }
+
+    closeOrderDetail();
     setEditingOrder(order);
     setSaveError('');
     setCustomerId(order.customer_id ?? 'general');
@@ -753,45 +867,63 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setupProgress.activeStockQty
   ]);
 
-  const statusClassMap = {
-    'pending': 'bg-slate-100 text-slate-600 border border-slate-200',
-    'confirmed': 'bg-amber-50 text-amber-600 border border-amber-200',
-    'shipped': 'bg-blue-50 text-blue-600 border border-blue-200',
-    'delivered': 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+  const statusClassMap: Record<OrderStatus, string> = {
+    pending: 'bg-panel text-muted border border-bark/15',
+    confirmed: 'bg-caramel/15 text-copper border border-caramel/35',
+    shipped: 'bg-copper/15 text-bark border border-copper/35',
+    delivered: 'bg-moss/20 text-bark border border-moss/45'
   };
 
-  const statusTextMap = {
-    'pending': 'รอยืนยัน',
-    'confirmed': 'ค้างส่ง/พร้อมแพ็ค',
-    'shipped': 'ส่งแล้ว/ระหว่างทาง',
-    'delivered': 'ส่งสำเร็จ'
+  const statusTextMap: Record<OrderStatus, string> = {
+    pending: 'รอยืนยัน',
+    confirmed: 'รอส่ง',
+    shipped: 'ส่งแล้ว',
+    delivered: 'ส่งสำเร็จ'
   };
 
-  const channelTextMap = {
-    'fb': 'Facebook',
-    'ig': 'Instagram',
-    'other': 'อื่นๆ'
+  const channelTextMap: Record<OrderChannel, string> = {
+    fb: 'Facebook',
+    ig: 'Instagram',
+    other: 'อื่นๆ'
   };
+
+  // Precompute details for currently open Order Detail BottomSheet
+  const selectedOrderFinance = selectedOrder ? orderFinanceById.get(selectedOrder.id) : undefined;
+  const selectedOrderSubtotal = selectedOrderFinance?.subtotal ?? 0;
+  const selectedOrderNet = selectedOrderFinance?.revenue ?? 0;
+  const selectedOrderCogs = selectedOrderFinance?.cogs ?? 0;
+  const selectedOrderProfit = selectedOrderFinance?.profit ?? 0;
+  const selectedOrderDelivery = selectedOrder ? deliveryByOrderId.get(selectedOrder.id) : undefined;
+  const selectedOrderLines = React.useMemo(
+    () => (selectedOrder ? groupOrderItems(selectedOrder) : []),
+    [groupOrderItems, selectedOrder]
+  );
+  const isEditingSelectedDelivery = Boolean(selectedOrder && editingDeliveryOrderId === selectedOrder.id);
 
   return (
-    <div className="space-y-6" id="orders-view-container">
+    <div className="space-y-5" id="orders-view-container">
       {/* Header bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
+      <div className="flex flex-col gap-3 border-b border-bark/10 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="orders-view-title">
+          <h1 className="text-2xl font-bold tracking-tight text-ink" id="orders-view-title">
             {isAdding ? (editingOrderId ? 'แก้ไขออเดอร์' : 'สร้างออเดอร์') : 'ออเดอร์'}
           </h1>
-          {!isAdding && <p className="text-slate-600 text-sm">ดูออเดอร์และอัปเดตการจัดส่ง</p>}
+          {!isAdding && (
+            <p className="mt-0.5 text-sm text-muted">
+              ติดตามสถานะบิล จัดส่งพัสดุ และอัปเดตออเดอร์
+            </p>
+          )}
         </div>
-        <div className="mt-2 md:mt-0">
+        <div>
           {!isAdding ? (
             <button
+              type="button"
               onClick={() => void handleStartAdding()}
               disabled={openingForm || loadingProducts}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold min-h-11 px-4 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-caramel disabled:opacity-60 sm:w-auto"
               id="start-order-btn"
             >
-              <Plus className="w-4.5 h-4.5" />
+              <Plus className="size-4.5" aria-hidden="true" />
               {openingForm || loadingProducts
                 ? 'กำลังเตรียมข้อมูลสินค้า...'
                 : needsCatalogSetup
@@ -802,9 +934,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             </button>
           ) : (
             <button
+              type="button"
               onClick={closeOrderForm}
               disabled={savingOrder}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold min-h-11 px-4 rounded-xl transition-colors cursor-pointer"
+              className="min-h-11 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-semibold text-ink transition-colors hover:bg-bark/10 disabled:opacity-50"
             >
               กลับไปที่ออเดอร์
             </button>
@@ -813,18 +946,18 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       </div>
 
       {isAdding ? (
-        // ================== STATE: NEW SALES ORDER FORM ==================
-        <form onSubmit={handleSaveOrder} className="space-y-6 animate-fade-in" id="new-order-form">
-          <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
+        // ================== STATE: NEW / EDIT SALES ORDER FORM ==================
+        <form onSubmit={handleSaveOrder} className="space-y-5" id="new-order-form">
+          <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
 
             {/* Left Column: Meta info */}
-            <div className="min-w-0 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
-                  <ShoppingBag className="w-4.5 h-4.5 text-emerald-700" /> ข้อมูลการสั่งซื้อ
-                </h3>
+            <div className="min-w-0 space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs sm:p-5 lg:col-span-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bark/10 pb-3">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
+                  <ShoppingBag className="size-4.5 text-copper" aria-hidden="true" /> ข้อมูลการสั่งซื้อ
+                </h2>
                 {editingOrderId && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                  <span className="rounded-full border border-copper/30 bg-panel px-2.5 py-0.5 font-mono text-xs font-bold text-copper tabular-nums">
                     กำลังแก้ไข #{editingOrderId.replace('ord-', '').slice(0, 8)}
                   </span>
                 )}
@@ -832,7 +965,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
               {/* Order Date */}
               <div>
-                <label htmlFor="order-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันที่ทำรายการ</label>
+                <label htmlFor="order-date" className="mb-1.5 block text-xs font-semibold text-muted">วันที่ทำรายการ</label>
                 <div className="erp-date-field">
                   <input
                     id="order-date"
@@ -840,13 +973,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="text-xs p-2.5 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
+                    className="rounded-xl border border-bark/15 bg-cream px-3 py-2 text-sm text-ink outline-hidden focus:border-copper focus:bg-paper tabular-nums"
                   />
                 </div>
               </div>
 
+              {/* Customer Picker + Inline Add */}
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ลูกค้า</label>
+                <label className="block text-xs font-semibold text-muted">ลูกค้า</label>
                 <div className="flex gap-2">
                   <CustomerPicker
                     customers={data.customers}
@@ -857,37 +991,48 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowCustomerForm((value) => !value)}
-                    className="shrink-0 min-h-11 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 flex items-center gap-1"
+                    className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-bark px-3.5 text-xs font-bold text-paper transition-colors hover:bg-bark2"
                     title="เพิ่มลูกค้าใหม่"
                   >
-                    <UserPlus className="w-4 h-4" />
+                    <UserPlus className="size-4" aria-hidden="true" />
                     <span className="hidden sm:inline">เพิ่ม</span>
                   </button>
                 </div>
 
                 {showCustomerForm && (
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                  <div className="space-y-2.5 rounded-xl border border-bark/15 bg-panel/60 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-ink">เพิ่มลูกค้าใหม่</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCustomerForm(false)}
+                        aria-label="ปิดฟอร์มเพิ่มลูกค้า"
+                        className="grid size-11 place-items-center rounded-xl text-muted hover:bg-bark/10 hover:text-ink"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
                     <input
                       type="text"
                       value={customerDraft.name}
                       onChange={(event) => setCustomerDraft((prev) => ({ ...prev, name: event.target.value }))}
                       placeholder="ชื่อลูกค้า"
-                      className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg"
+                      className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
                     />
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <input
                         type="text"
                         value={customerDraft.phone}
                         onChange={(event) => setCustomerDraft((prev) => ({ ...prev, phone: event.target.value }))}
                         placeholder="เบอร์โทร"
-                        className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg"
+                        className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
                       />
                       <input
                         type="text"
                         value={customerDraft.facebook}
                         onChange={(event) => setCustomerDraft((prev) => ({ ...prev, facebook: event.target.value }))}
-                        placeholder="Facebook/ช่องทางติดต่อ"
-                        className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg"
+                        placeholder="Facebook / ช่องทาง"
+                        className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm text-ink outline-hidden focus:border-copper"
                       />
                     </div>
                     <textarea
@@ -895,13 +1040,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       value={customerDraft.note}
                       onChange={(event) => setCustomerDraft((prev) => ({ ...prev, note: event.target.value }))}
                       placeholder="หมายเหตุ"
-                      className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg"
+                      className="w-full rounded-xl border border-bark/15 bg-paper p-3 text-sm text-ink outline-hidden focus:border-copper"
                     />
                     <button
                       type="button"
                       onClick={handleSaveCustomer}
                       disabled={savingCustomer}
-                      className="w-full py-2 rounded-lg bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold"
+                      className="min-h-11 w-full rounded-xl bg-copper text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
                     >
                       {savingCustomer ? 'กำลังบันทึกลูกค้า...' : 'บันทึกลูกค้าใหม่'}
                     </button>
@@ -911,20 +1056,21 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
               {/* Channel */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ช่องทางสั่งซื้อ</label>
+                <label className="mb-1.5 block text-xs font-semibold text-muted">ช่องทางสั่งซื้อ</label>
                 <div className="grid grid-cols-3 gap-2" id="channel-tabs">
-                  {['fb', 'ig', 'other'].map(ch => (
+                  {(['fb', 'ig', 'other'] as OrderChannel[]).map(ch => (
                     <button
                       key={ch}
                       type="button"
-                      onClick={() => setChannel(ch as OrderChannel)}
-                      className={`py-2 px-2.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                      aria-pressed={channel === ch}
+                      onClick={() => setChannel(ch)}
+                      className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
                         channel === ch
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                          ? 'border-bark bg-bark text-paper'
+                          : 'border-bark/15 bg-cream text-muted hover:bg-panel hover:text-ink'
                       }`}
                     >
-                      {ch === 'fb' ? 'Facebook' : ch === 'ig' ? 'Instagram' : 'อื่นๆ'}
+                      {channelTextMap[ch]}
                     </button>
                   ))}
                 </div>
@@ -932,26 +1078,28 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
               {/* Delivery Type */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">วิธีการจัดส่งสินค้า</label>
+                <label className="mb-1.5 block text-xs font-semibold text-muted">วิธีการจัดส่งสินค้า</label>
                 <div className="grid grid-cols-2 gap-2" id="delivery-tabs">
                   <button
                     type="button"
+                    aria-pressed={deliveryType === 'shipping'}
                     onClick={() => setDeliveryType('shipping')}
-                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                    className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
                       deliveryType === 'shipping'
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        ? 'border-bark bg-bark text-paper'
+                        : 'border-bark/15 bg-cream text-muted hover:bg-panel hover:text-ink'
                     }`}
                   >
                     ส่งพัสดุขนส่ง
                   </button>
                   <button
                     type="button"
+                    aria-pressed={deliveryType === 'pickup'}
                     onClick={() => setDeliveryType('pickup')}
-                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                    className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
                       deliveryType === 'pickup'
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        ? 'border-bark bg-bark text-paper'
+                        : 'border-bark/15 bg-cream text-muted hover:bg-panel hover:text-ink'
                     }`}
                   >
                     นัดรับสินค้าที่ร้าน
@@ -961,73 +1109,88 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
               {/* Shipping fees (Conditional on deliveryType === 'shipping') */}
               {deliveryType === 'shipping' && (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3 animate-fade-in" id="shipping-fee-inputs-block">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block border-b border-slate-200 pb-1 flex items-center gap-1">
-                    <Truck className="w-3.5 h-3.5 text-emerald-600" /> รายละเอียดค่าจัดส่งพัสดุ
+                <div className="space-y-3 rounded-xl border border-bark/10 bg-cream p-3.5" id="shipping-fee-inputs-block">
+                  <span className="flex items-center gap-1.5 border-b border-bark/10 pb-2 text-xs font-bold text-copper">
+                    <Truck className="size-4 text-copper" aria-hidden="true" /> รายละเอียดค่าจัดส่งพัสดุ
                   </span>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 mb-1 truncate">ค่าส่งเก็บจากลูกค้า</label>
+                      <label htmlFor="order-shipping-fee" className="mb-1 block text-xs font-semibold text-muted">
+                        ค่าส่งเก็บจากลูกค้า
+                      </label>
                       <input
+                        id="order-shipping-fee"
                         type="number"
                         min="0"
                         step="0.01"
                         value={numberInputValue(shippingFee)}
                         onChange={(e) => setShippingFee(Math.max(0, parseFloat(e.target.value) || 0))}
-                        className="w-full text-xs p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono font-bold"
+                        className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm font-bold text-ink outline-hidden focus:border-copper tabular-nums"
                         placeholder="0"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 mb-1 truncate">ต้นทุนค่าส่งจริง/ค่าแพ็ค</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={numberInputValue(shippingCost)}
-                        onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
-                        className="w-full text-xs p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono font-bold text-rose-600"
-                        placeholder="0"
-                      />
+                      <label htmlFor="order-shipping-cost" className="mb-1 block text-xs font-semibold text-muted">
+                        ต้นทุนค่าส่งจริง/ค่าแพ็ค
+                      </label>
+                      {hideFinancials ? (
+                        <div className="flex min-h-11 items-center gap-1.5 rounded-xl border border-bark/15 bg-panel/70 px-3 font-mono text-sm font-bold text-muted tabular-nums">
+                          <EyeOff className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+                          <span>{MASKED_AMOUNT}</span>
+                        </div>
+                      ) : (
+                        <input
+                          id="order-shipping-cost"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={numberInputValue(shippingCost)}
+                          onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm font-bold text-clay outline-hidden focus:border-copper tabular-nums"
+                          placeholder="0"
+                        />
+                      )}
                     </div>
                   </div>
-                  <p className="text-[10px] text-slate-400 leading-tight">
-                    * ค่าส่งที่เก็บลูกค้าจะบวกเพิ่มในยอดรวม ส่วนต้นทุนค่าส่งจะนำไปหักออกจากประมาณการกำไรสุทธิ
+                  <p className="text-xs leading-relaxed text-muted">
+                    ค่าส่งที่เก็บลูกค้าจะบวกเพิ่มในยอดรวม ส่วนต้นทุนค่าส่งจะนำไปหักออกจากประมาณการกำไรสุทธิ
                   </p>
                 </div>
               )}
 
+              {/* Order Status */}
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">สถานะออเดอร์เริ่มต้น</label>
+                <label htmlFor="order-status-select" className="mb-1.5 block text-xs font-semibold text-muted">
+                  สถานะออเดอร์เริ่มต้น
+                </label>
                 <select
+                  id="order-status-select"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
+                  className="min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3 text-sm font-medium text-ink outline-hidden focus:border-copper focus:bg-paper"
                 >
                   <option value="pending">รอโอนเงิน / รอยืนยัน (Pending)</option>
-                  <option value="confirmed">จ่ายแล้ว/พร้อมแพ็คส่ง (Confirmed)</option>
+                  <option value="confirmed">จ่ายแล้ว / พร้อมแพ็คส่ง (Confirmed)</option>
                   <option value="shipped">ส่งของแล้ว (Shipped)</option>
                   <option value="delivered">จัดส่งสำเร็จลุล่วง (Delivered)</option>
                 </select>
               </div>
             </div>
 
-            {/* Right Column: Order Lines and Real-time Profit Preview */}
-            <div className="lg:col-span-2 space-y-6">
-
-              {/* Items Card list */}
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-700 text-sm flex items-center gap-1.5">
-                    <ShoppingBag className="w-4.5 h-4.5 text-emerald-700" />
-                    สินค้าในออเดอร์
-                  </h3>
+            {/* Right Column: Order Lines */}
+            <div className="space-y-5 lg:col-span-2">
+              <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs sm:p-5">
+                <div className="flex items-center justify-between border-b border-bark/10 pb-3">
+                  <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
+                    <Package className="size-4.5 text-copper" aria-hidden="true" />
+                    สินค้าในออเดอร์ ({items.length} รายการ)
+                  </h2>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
-                    className="text-emerald-700 hover:text-emerald-800 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                    className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-xs font-bold text-copper transition-colors hover:bg-panel"
                   >
-                    <Plus className="w-3.5 h-3.5" /> เพิ่มสินค้า
+                    <Plus className="size-4" aria-hidden="true" /> เพิ่มสินค้า
                   </button>
                 </div>
 
@@ -1046,54 +1209,74 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     const currentImage = variant?.image || currentModel?.image || '';
                     const previousItem = editingOrder?.items.find(line => line.variant_id === item.variant_id);
                     const optionName = previousItem && [previousItem.brand_name_snapshot, previousItem.model_name_snapshot, previousItem.variant_color_snapshot].filter(Boolean).join(' · ');
+                    const lineProfit = Math.round(((item.sale_price - item.discount - (variant?.current_wac || 0)) * item.qty) * 100) / 100;
 
                     return (
-                      <div key={idx} className={`p-3 md:p-4 border rounded-xl space-y-3 relative group transition-colors ${error ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50/50 border-slate-100'}`}>
-                        <div className="flex flex-col md:flex-row md:items-end gap-3.5">
+                      <div
+                        key={idx}
+                        className={`space-y-3 rounded-2xl border p-3.5 transition-colors sm:p-4 ${
+                          error
+                            ? 'border-clay/50 bg-clay/5'
+                            : 'border-bark/10 bg-cream/70'
+                        }`}
+                      >
+                        <div className="flex flex-col gap-3 md:flex-row md:items-start">
                           {/* Image Thumbnail Selection Preview */}
-                          <div className="shrink-0 flex items-center justify-center" id={`order-row-image-container-${idx}`}>
+                          <div className="flex shrink-0 items-center justify-between gap-3 md:block" id={`order-row-image-container-${idx}`}>
                             {currentImage ? (
                               <img
                                 src={currentImage}
-                                className="w-14 h-14 md:w-16 md:h-16 rounded-xl object-cover border border-slate-200 cursor-zoom-in hover:scale-105 active:scale-95 transition-all duration-150 shadow-xs"
+                                alt={`${currentBrand?.name || 'สินค้า'} ${currentModel?.name || ''}`}
+                                className="size-14 cursor-zoom-in rounded-xl border border-bark/15 object-cover shadow-xs transition-transform hover:scale-105 active:scale-95 md:size-16"
                                 referrerPolicy="no-referrer"
                                 title="คลิกเพื่อขยายดูรูปภาพ"
                                 onClick={() => {
                                   setPreviewImage(currentImage);
-                                  setPreviewTitle(`${currentBrand?.name || 'เก้าอี้'} ${currentModel.name}`);
+                                  setPreviewTitle(`${currentBrand?.name || 'สินค้า'} ${currentModel?.name || ''}`.trim());
                                 }}
                               />
                             ) : (
-                              <div className="w-14 h-14 md:w-16 md:h-16 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-400">
-                                <ImageIcon className="w-5 h-5 mb-0.5 text-slate-300" />
-                                <span className="text-[9px] font-sans font-bold">ไม่มีรูป</span>
+                              <div className="flex size-14 flex-col items-center justify-center rounded-xl border border-bark/10 bg-panel text-muted md:size-16">
+                                <ImageIcon className="mb-0.5 size-5 text-tan" aria-hidden="true" />
+                                <span className="text-xs font-medium">ไม่มีรูป</span>
                               </div>
                             )}
+
+                            {/* Line Total Quick Tag on mobile */}
+                            <div className="text-right md:hidden">
+                              <span className="block text-xs text-muted">รวมบรรทัดนี้</span>
+                              <span className="font-mono text-base font-bold text-ink tabular-nums">
+                                ฿{calculatedItems[idx].itemTotal.toLocaleString()}
+                              </span>
+                            </div>
                           </div>
 
-                          <div className="grow min-w-0 grid grid-cols-2 gap-3 md:grid-cols-12 md:items-end">
-
+                          <div className="grid min-w-0 grow grid-cols-2 gap-3 md:grid-cols-12 md:items-end">
                             <div className="col-span-2 min-w-0 md:col-span-12">
-                              <ProductPicker options={saleOptions} value={item.variant_id}
-                                fallbackName={optionName} forSale
-                                onChange={id => handleUpdateItemRow(idx, 'variant_id', id)} />
+                              <ProductPicker
+                                options={saleOptions}
+                                value={item.variant_id}
+                                fallbackName={optionName}
+                                forSale
+                                onChange={id => handleUpdateItemRow(idx, 'variant_id', id)}
+                              />
                             </div>
 
                             <div className="md:col-span-3">
-                              <label className="block text-xs font-semibold text-slate-600 mb-1">จำนวน</label>
+                              <label className="mb-1 block text-xs font-semibold text-muted">จำนวน</label>
                               <input
                                 type="number"
                                 min="1"
                                 aria-label={'จำนวน รายการที่ ' + (idx + 1)}
                                 value={numberInputValue(item.qty)}
                                 onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
-                                className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-left md:text-center focus:border-emerald-700"
+                                className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper md:text-center tabular-nums"
                                 required
                               />
                             </div>
 
                             <div className="md:col-span-4">
-                              <label className="block text-xs font-semibold text-slate-600 mb-1">ราคาต่อชิ้น (บาท)</label>
+                              <label className="mb-1 block text-xs font-semibold text-muted">ราคาต่อชิ้น (บาท)</label>
                               <input
                                 type="number"
                                 min="0"
@@ -1101,18 +1284,23 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                 aria-label={'ราคาต่อชิ้น รายการที่ ' + (idx + 1)}
                                 value={item.sale_price}
                                 onChange={(e) => handleUpdateItemRow(idx, 'sale_price', Math.max(0, parseFloat(e.target.value) || 0))}
-                                className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-right focus:border-emerald-700"
+                                className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-right font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper tabular-nums"
                                 required
                               />
                             </div>
 
-                            <label className="block text-xs font-semibold text-slate-600 col-span-2 md:col-span-3">
+                            <label className="col-span-2 block text-xs font-semibold text-muted md:col-span-3">
                               ส่วนลด/ชิ้น (บาท)
-                              <input type="number" min="0" step="0.01" placeholder="0"
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="0"
                                 aria-label={'ส่วนลดต่อชิ้น รายการที่ ' + (idx + 1)}
                                 value={numberInputValue(item.discount)}
                                 onChange={event => handleUpdateItemRow(idx, 'discount', Number(event.target.value))}
-                                className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 md:p-2 text-xs font-mono text-right tabular-nums" />
+                                className="mt-1 min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-right font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper tabular-nums"
+                              />
                             </label>
 
                             {/* Trash button */}
@@ -1121,42 +1309,57 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
                                 disabled={items.length === 1}
-                                className="w-full md:w-auto min-h-9 p-2 text-slate-500 hover:text-rose-500 hover:bg-rose-50 border border-slate-200 md:border-none rounded-lg transition-colors cursor-pointer disabled:opacity-30 flex items-center justify-center gap-1.5 text-xs font-semibold"
+                                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-clay/25 bg-paper px-3 text-xs font-semibold text-clay transition-colors hover:bg-clay/10 disabled:opacity-35 md:w-11 md:border-transparent md:bg-transparent md:px-0"
                                 title="ลบแถวสินค้า"
                               >
-                                <Trash2 className="w-4 h-4" />
-                                <span className="md:hidden text-rose-500">ลบสินค้าชิ้นนี้</span>
+                                <Trash2 className="size-4" aria-hidden="true" />
+                                <span className="md:hidden">ลบสินค้าชิ้นนี้</span>
                               </button>
                             </div>
                           </div>
                         </div>
 
-                        {/* Detailed WAC Margin indicator */}
-                        {item.variant_id && <div className="flex flex-wrap items-center justify-between gap-1 text-xs pt-2 border-t border-slate-200 text-slate-600">
-                          <div className="flex items-center gap-1">
-                            <span>สต็อกที่ใช้ได้</span>{' '}
-                            <span className={`font-bold ${stockOnHand === 0 ? 'text-rose-500 font-bold' : stockOnHand < item.qty ? 'text-amber-500' : 'text-slate-800'}`}>
-                              {stockOnHand} ตัว
-                            </span>
-                            {error && (
-                              <span className="text-rose-500 font-bold ml-1 flex items-center gap-0.5 bg-rose-50 px-1.5 py-0.2 rounded">
-                                {option ? 'สต็อกไม่พอสำหรับจำนวนรวมในบิล' : 'สินค้านี้ถูกซ่อนหรือไม่พร้อมขาย'}
+                        {/* Detailed Stock & WAC Margin indicator */}
+                        {item.variant_id && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bark/10 pt-2.5 text-xs text-muted">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>สต็อกที่ใช้ได้</span>
+                              <span className={`font-bold tabular-nums ${stockOnHand === 0 ? 'text-clay' : stockOnHand < item.qty ? 'text-copper' : 'text-ink'}`}>
+                                {stockOnHand.toLocaleString('th-TH')} ตัว
                               </span>
+                              {error && (
+                                <span className="rounded-md bg-clay/15 px-2 py-0.5 font-bold text-clay">
+                                  {option ? 'สต็อกไม่พอสำหรับจำนวนรวมในบิล' : 'สินค้านี้ถูกซ่อนหรือไม่พร้อมขาย'}
+                                </span>
+                              )}
+                            </div>
+
+                            {variant && (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                                <span>
+                                  ทุนเฉลี่ย (WAC):{' '}
+                                  <strong className="font-mono text-ink">
+                                    {hideFinancials ? MASKED_AMOUNT : `฿${variant.current_wac.toLocaleString()}`}
+                                  </strong>
+                                </span>
+                                <span>
+                                  กำไรบรรทัดนี้:{' '}
+                                  <strong
+                                    className={`font-mono ${
+                                      hideFinancials
+                                        ? 'text-muted'
+                                        : lineProfit >= 0
+                                          ? 'text-ink'
+                                          : 'text-clay'
+                                    }`}
+                                  >
+                                    {hideFinancials ? MASKED_AMOUNT : `฿${lineProfit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`}
+                                  </strong>
+                                </span>
+                              </div>
                             )}
                           </div>
-                          {variant && (
-                            <div className="flex items-center gap-2">
-                              <span>ต้นทุนเฉลี่ย (WAC): <strong className="font-mono text-slate-700">฿{variant.current_wac.toLocaleString()}</strong></span>
-                              <span>•</span>
-                              <span>
-                                ประมาณการกำไรบรรทัดนี้:{' '}
-                                <strong className={`font-mono text-xs ${(item.sale_price - item.discount - variant.current_wac) >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                                  ฿{Math.round(((item.sale_price - item.discount - variant.current_wac) * item.qty) * 100) / 100}
-                                </strong>
-                              </span>
-                            </div>
-                          )}
-                        </div>}
+                        )}
                       </div>
                     );
                   })}
@@ -1165,131 +1368,169 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddItemRow}
-                  className="w-full min-h-11 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800 hover:bg-emerald-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-copper/50 bg-cream text-sm font-bold text-copper transition-colors hover:bg-panel"
                 >
-                  <Plus className="w-4 h-4" /> เพิ่มสินค้าอีกรายการ
+                  <Plus className="size-4" aria-hidden="true" /> เพิ่มสินค้าอีกรายการ
                 </button>
 
                 {/* ส่วนลดท้ายบิลเพิ่มเติม */}
-                <div className="mt-4 bg-slate-50 p-4 border border-slate-200/60 rounded-xl flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-2 max-w-xs">
-                    <Percent className="w-4 h-4 text-emerald-600" />
+                <div className="flex flex-col gap-3 rounded-xl border border-bark/10 bg-cream p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-panel text-copper">
+                      <Percent className="size-4.5" aria-hidden="true" />
+                    </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-500 uppercase">ส่วนลดท้ายบิลเพิ่มเติม (บาท)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={numberInputValue(globalDiscount)}
-                        onChange={(e) => setGlobalDiscount(Math.max(0, parseFloat(e.target.value) || 0))}
-                        placeholder="0"
-                        className="text-xs p-1.5 mt-0.5 bg-white outline-hidden border border-slate-200 rounded-md text-slate-800 font-mono font-bold w-32 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 transition-all"
-                      />
+                      <label htmlFor="order-global-discount" className="block text-xs font-bold text-ink">
+                        ส่วนลดท้ายบิลเพิ่มเติม (บาท)
+                      </label>
+                      <p className="text-xs text-muted">หักจากยอดรวมสินค้าและค่าส่งทั้งหมด</p>
                     </div>
                   </div>
-                </div>
-
-              </div>
-
-              {/* Profit Real-time Preview Area (LEGENDARY UX) */}
-              <div className="bg-slate-900 text-white p-5 rounded-2xl space-y-4 shadow-sm" id="profit-preview">
-                <div className="flex justify-between items-center pb-2 border-b border-slate-800 text-xs">
-                  <span className="text-slate-400 uppercase tracking-wider font-semibold">สรุปออเดอร์</span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-4 pt-1">
-                  <div>
-                    <p className="text-[10px] text-slate-400">ยอดสุทธิ</p>
-                    <h3 className="text-base md:text-xl font-bold font-mono text-white">
-                      ฿{totalSale_สด.toLocaleString()}
-                    </h3>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400">ต้นทุนรวม</p>
-                    <h3 className="text-base md:text-xl font-bold font-mono text-slate-300">
-                      ฿{totalCost_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
-                    </h3>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] text-emerald-400 font-bold">ประมาณการกำไรสุทธิ</p>
-                    <h3 className={`text-lg md:text-2xl font-extrabold font-mono ${totalProfit_สด >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      ฿{totalProfit_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
-                    </h3>
-                  </div>
-                </div>
-
-                {saveError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{saveError}</p>}
-                <div className="flex flex-wrap justify-end gap-2 pt-3">
-                  <button
-                    type="button"
-                    onClick={closeOrderForm}
-                    className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white"
-                  >
-                    ยกเลิกกลับ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingOrder || loadingProducts}
-                    className="min-h-11 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm rounded-lg flex items-center gap-1 disabled:bg-slate-700 disabled:text-slate-100 cursor-pointer transition-colors"
-                  >
-                    <Check className="w-4 h-4" /> {savingOrder ? 'กำลังบันทึก...' : editingOrderId ? 'บันทึกการแก้ไขออเดอร์' : 'บันทึกออเดอร์'}
-                  </button>
+                  <input
+                    id="order-global-discount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={numberInputValue(globalDiscount)}
+                    onChange={(e) => setGlobalDiscount(Math.max(0, parseFloat(e.target.value) || 0))}
+                    placeholder="0"
+                    className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-right font-mono text-sm font-bold text-ink outline-hidden focus:border-copper sm:w-40 tabular-nums"
+                  />
                 </div>
               </div>
             </div>
           </fieldset>
+
+          {/* Sticky Bottom Summary + Save Bar */}
+          <div
+            id="profit-preview"
+            className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 space-y-3 rounded-2xl border border-bark2 bg-bark p-3.5 text-paper shadow-xl sm:p-4 md:bottom-4"
+          >
+            {saveError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-clay/60 bg-clay/25 px-3 py-2 text-xs font-semibold text-paper"
+              >
+                {saveError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                <div>
+                  <p className="text-xs text-sand">ยอดสุทธิ</p>
+                  <p className="font-mono text-lg font-extrabold text-paper sm:text-xl tabular-nums">
+                    ฿{totalSale_สด.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="hidden sm:block">
+                  <p className="text-xs text-sand">ต้นทุนรวม</p>
+                  <p className="font-mono text-sm font-bold text-dune tabular-nums">
+                    {hideFinancials
+                      ? MASKED_AMOUNT
+                      : `฿${totalCost_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-sand">ประมาณการกำไร</p>
+                  {hideFinancials ? (
+                    <p className="font-mono text-base font-bold text-dune sm:text-lg tabular-nums">
+                      {MASKED_AMOUNT}
+                    </p>
+                  ) : totalProfit_สด >= 0 ? (
+                    <p className="font-mono text-base font-extrabold text-moss sm:text-lg tabular-nums">
+                      ฿{totalProfit_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                    </p>
+                  ) : (
+                    <span className="mt-0.5 inline-block rounded-lg bg-clay px-2 py-0.5 font-mono text-sm font-extrabold text-paper sm:text-base tabular-nums">
+                      ฿{totalProfit_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={closeOrderForm}
+                  disabled={savingOrder}
+                  className="min-h-11 rounded-xl px-3.5 text-xs font-semibold text-sand transition-colors hover:bg-bark2 hover:text-paper disabled:opacity-50"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingOrder || loadingProducts}
+                  className="flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-caramel disabled:opacity-50"
+                >
+                  <Check className="size-4" aria-hidden="true" />
+                  {savingOrder
+                    ? 'กำลังบันทึก...'
+                    : editingOrderId
+                      ? 'บันทึกการแก้ไข'
+                      : 'บันทึกออเดอร์'}
+                </button>
+              </div>
+            </div>
+          </div>
         </form>
       ) : needsCatalogSetup ? (
-        <div className="bg-white border border-slate-100 rounded-2xl p-8 md:p-10 text-center space-y-4 animate-fade-in">
-          <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto" />
+        <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-xs md:p-10">
+          <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-copper">
+            <ShoppingBag className="size-6" aria-hidden="true" />
+          </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 text-sm">ยังไม่มีสินค้าให้เปิดบิลขาย</h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <h2 className="text-base font-bold text-ink">ยังไม่มีสินค้าให้เปิดบิลขาย</h2>
+            <p className="mt-1 text-sm text-muted">
               ตั้งค่าแบรนด์ รุ่น และสี/SKU ในหน้าสินค้าก่อน ระบบจึงจะนำสินค้าเข้าบิลได้
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('products')}
-            className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors hover:bg-caramel"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="size-4" aria-hidden="true" />
             ไปตั้งค่าสินค้า
           </button>
         </div>
       ) : needsStockSetup ? (
-        <div className="bg-white border border-slate-100 rounded-2xl p-8 md:p-10 text-center space-y-4 animate-fade-in">
-          <Truck className="w-10 h-10 text-slate-300 mx-auto" />
+        <div className="space-y-4 rounded-2xl border border-bark/10 bg-paper p-8 text-center shadow-xs md:p-10">
+          <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-copper">
+            <Truck className="size-6" aria-hidden="true" />
+          </div>
           <div>
-            <h3 className="font-extrabold text-slate-800 text-sm">ยังไม่มีสต็อกพร้อมขาย</h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <h2 className="text-base font-bold text-ink">ยังไม่มีสต็อกพร้อมขาย</h2>
+            <p className="mt-1 text-sm text-muted">
               รับสินค้าเข้าคลังก่อนเปิดบิลขาย เพื่อให้ระบบตัดสต็อกและคำนวณกำไรจาก WAC ได้ถูกต้อง
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('purchase')}
-            className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors hover:bg-caramel"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="size-4" aria-hidden="true" />
             รับสินค้าเข้าคลัง
           </button>
         </div>
       ) : (
         // ================== STATE: ORDERS HISTORY VIEW ==================
-        <div className="space-y-4 animate-fade-in" id="orders-list-view">
+        <div className="space-y-4" id="orders-list-view">
           {/* Filters Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
-            {/* Left side Search */}
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-xl flex-1 max-w-sm text-xs focus-within:border-emerald-700 focus-within:bg-white transition-colors">
-              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <div className="flex flex-col gap-3 rounded-2xl border border-bark/10 bg-paper p-3.5 shadow-xs sm:p-4 md:flex-row md:items-center md:justify-between">
+            {/* Search */}
+            <div className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-bark/15 bg-cream px-3 transition-colors focus-within:border-copper focus-within:bg-paper md:max-w-sm">
+              <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
               <input
                 type="text"
                 aria-label="ค้นหาออเดอร์"
                 placeholder="ค้นหาเลขบิล ลูกค้า หรือรุ่น"
                 value={searchDraft}
                 onChange={(e) => setSearchDraft(e.target.value)}
-                className="min-h-9 bg-transparent outline-hidden w-full text-slate-700 text-xs"
+                className="min-h-10 w-full bg-transparent text-sm text-ink placeholder:text-muted outline-hidden"
               />
               {searchDraft && (
                 <button
@@ -1299,31 +1540,31 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     setOrderFilters({ status: orderFilters.status, search: '' });
                   }}
                   aria-label="ล้างคำค้นหา"
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-panel hover:text-ink"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="size-4" aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            {/* Right side status toggles */}
-            <div className="flex flex-wrap gap-1 text-sm self-start" id="status-filter-group">
+            {/* Status filter tabs */}
+            <div className="flex flex-wrap gap-1.5" id="status-filter-group">
               {[
                 { id: 'all', label: 'ทั้งหมด' },
                 { id: 'pending', label: 'รอยืนยัน' },
                 { id: 'confirmed', label: 'รอส่ง' },
                 { id: 'shipped', label: 'ส่งแล้ว' },
                 { id: 'delivered', label: 'สำเร็จ' }
-	              ].map(f => (
-	                <button
-	                  key={f.id}
-                    type="button"
-                    aria-pressed={orderFilters.status === f.id}
-	                  onClick={() => setOrderFilters({ status: f.id as OrderPageFilters['status'], search: searchDraft.trim() })}
-	                  className={`min-h-11 px-3 rounded-lg border border-slate-200 font-semibold transition-colors cursor-pointer ${
-	                    orderFilters.status === f.id
-	                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-	                      : 'text-slate-500 hover:text-slate-700'
+              ].map(f => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={orderFilters.status === f.id}
+                  onClick={() => setOrderFilters({ status: f.id as OrderPageFilters['status'], search: searchDraft.trim() })}
+                  className={`min-h-11 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
+                    orderFilters.status === f.id
+                      ? 'border-bark bg-bark text-paper'
+                      : 'border-bark/10 bg-cream text-muted hover:bg-panel hover:text-ink'
                   }`}
                 >
                   {f.label}
@@ -1332,329 +1573,157 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             </div>
           </div>
 
-          {/* Orders timeline Cards */}
-	          <div className="space-y-3" id="orders-grid">
-              {loadingOrders && visibleOrders.length === 0 ? (
-                <p role="status" className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">กำลังค้นหาออเดอร์…</p>
-              ) : ordersError && visibleOrders.length === 0 ? null : visibleOrders.length > 0 ? (
-	              visibleOrders.map(order => {
-	                const finance = orderFinanceById.get(order.id);
-                const orderSubTotal = finance?.subtotal ?? 0;
-	                const orderNetAmount = finance?.revenue ?? 0;
-	                const totalBatchProfit = finance?.profit ?? 0;
-	                const delivery = deliveryByOrderId.get(order.id);
-	                const isEditingDelivery = editingDeliveryOrderId === order.id;
+          {/* Compact 1-glance Order Summary Cards */}
+          <div className="space-y-3" id="orders-grid">
+            {loadingOrders && visibleOrders.length === 0 ? (
+              <p role="status" className="rounded-2xl border border-bark/10 bg-paper p-6 text-center text-sm text-muted">
+                กำลังค้นหาออเดอร์…
+              </p>
+            ) : ordersError && visibleOrders.length === 0 ? null : visibleOrders.length > 0 ? (
+              visibleOrders.map(order => {
+                const finance = orderFinanceById.get(order.id);
+                const orderNetAmount = finance?.revenue ?? 0;
+                const totalBatchProfit = finance?.profit ?? 0;
+                const delivery = deliveryByOrderId.get(order.id);
+                const groupedLines = groupOrderItems(order);
+                const firstLine = groupedLines[0];
+                const extraLinesCount = groupedLines.length > 1 ? groupedLines.length - 1 : 0;
+                const itemSummaryText = firstLine
+                  ? `${firstLine.displayModelName} (${firstLine.displayVariantColor}) ×${firstLine.qty}${extraLinesCount > 0 ? ` + ${extraLinesCount} รายการ` : ''}`
+                  : 'ไม่มีรายการสินค้า';
 
                 return (
                   <div
                     key={order.id}
-                    className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 md:flex-row sm:p-5"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openOrderDetail(order.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openOrderDetail(order.id);
+                      }
+                    }}
+                    className="group cursor-pointer rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs transition-all hover:border-copper/45 hover:shadow-sm"
                   >
-                    {/* Left Meta details */}
-                    <div className="space-y-2.5 max-w-md text-xs">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono font-bold text-slate-500 text-sm">
+                    {/* Top Row: #code, warm status pill, date & channel/delivery mini-tags */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-bold text-ink tabular-nums">
                           {order.id.replace('ord-', '#')}
                         </span>
-                        <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold ${statusClassMap[order.status]}`}>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClassMap[order.status]}`}>
+                          {order.status === 'delivered' && <Check className="size-3.5 text-bark" aria-hidden="true" />}
                           {statusTextMap[order.status]}
                         </span>
-                        <span className="text-[10px] bg-slate-100 border border-slate-200 text-slate-600 px-2 py-0.5 rounded font-mono font-medium">
-                          ผ่าน {channelTextMap[order.channel]}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                        <span className="tabular-nums">{order.date}</span>
+                        <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
+                          {channelTextMap[order.channel]}
                         </span>
-                        <span className="text-[10px] bg-slate-100 text-slate-600 px-2 border border-slate-200 py-0.5 rounded font-medium">
-                          {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับหน้าร้าน'}
+                        <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
+                          {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับ'}
                         </span>
-                      </div>
-
-                      {/* Date Info */}
-                      <div>
-                        <div className="text-[11px] text-slate-500 font-medium">
-                          วันสั่งซื้อ: {order.date}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          onClick={() => handleStartEditOrder(order)}
-                          type="button"
-                          className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                          title="แก้ไขออเดอร์ (ปรับสต็อกให้อัตโนมัติ)"
-                        >
-                          <Edit3 className="size-4" aria-hidden="true" /> แก้ไขออเดอร์
-                        </button>
-                        <button
-                          onClick={async () => {
-                            const ok = await confirm({
-                              title: `ลบออเดอร์ #${order.id.replace('ord-', '').slice(0, 8)}`,
-                              message: `ต้องการลบออเดอร์นี้และคืนสต็อก ${order.items.length} ชิ้นกลับเข้าคลังหรือไม่?`,
-                              confirmLabel: 'ลบออเดอร์และคืนสต็อก',
-                              tone: 'danger'
-                            });
-                            if (!ok) return;
-                            deleteOrder(order.id)
-                              .then(() => alert('ลบออเดอร์และคืนสต็อกเรียบร้อยแล้ว'))
-                              .catch((err: any) => alert(`ลบออเดอร์ไม่สำเร็จ: ${err.message || err}`));
-                          }}
-                          type="button"
-                          className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
-                          title="ลบออเดอร์และคืนสต็อกของ"
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" /> ลบ
-                        </button>
-
-                      </div>
-
-                      {/* Line Items display */}
-                      <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-slate-400" />
-                        {order.customer_name_snapshot || 'ลูกค้าทั่วไป'}
-                      </div>
-                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1.5">
-                        <strong className="text-slate-500 block mb-1 text-[11px]">รายการสินค้า ({order.items.length} ชิ้น):</strong>
-                        {(() => {
-                          const groupedLines: {
-                            key: string;
-                            sample: typeof order.items[number];
-                            qty: number;
-                            totalFinalPrice: number;
-                            totalWac: number;
-                          }[] = [];
-                          const lineIndex = new Map<string, number>();
-                          order.items.forEach(oi => {
-                            const key = `${oi.variant_id}|${oi.final_price}|${oi.model_name_snapshot}|${oi.variant_color_snapshot}`;
-                            const existingIdx = lineIndex.get(key);
-                            if (existingIdx !== undefined) {
-                              groupedLines[existingIdx].qty += 1;
-                              groupedLines[existingIdx].totalFinalPrice += Number(oi.final_price || 0);
-                              groupedLines[existingIdx].totalWac += Number(oi.wac_at_sale || 0);
-                            } else {
-                              lineIndex.set(key, groupedLines.length);
-                              groupedLines.push({
-                                key,
-                                sample: oi,
-                                qty: 1,
-                                totalFinalPrice: Number(oi.final_price || 0),
-                                totalWac: Number(oi.wac_at_sale || 0)
-                              });
-                            }
-                          });
-
-                          return groupedLines.map(({ key, sample: oi, qty, totalFinalPrice, totalWac }) => {
-                            const variant = variantById.get(oi.variant_id);
-                            const model = variant ? modelById.get(variant.model_id) : null;
-                            const brand = model ? brandById.get(model.brand_id) : null;
-                            const displayModelName = model?.name || oi.model_name_snapshot || 'สินค้าเดิม';
-                            const displayVariantColor = variant?.color || oi.variant_color_snapshot || '-';
-                            const displayBrandName = brand?.name || oi.brand_name_snapshot || 'สินค้า';
-                            const itemImage = variant?.image || model?.image || '';
-                            return (
-                              <div key={key} className="flex items-center justify-between gap-3 text-slate-700 border-b border-slate-100 last:border-b-0 py-1.5 first:pt-0 last:pb-0">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  {itemImage ? (
-                                    <img
-                                      src={itemImage}
-                                      className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0 cursor-zoom-in active:scale-95 transition-transform"
-                                      referrerPolicy="no-referrer"
-                                      title="คลิกเพื่อขยายดูรูปภาพ"
-                                      onClick={() => {
-                                        setPreviewImage(itemImage);
-                                        setPreviewTitle(`${displayBrandName} ${displayModelName}`);
-                                      }}
-                                    />
-                                  ) : (
-                                    <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                                      <ImageIcon className="w-4 h-4 text-slate-300" />
-                                    </div>
-                                  )}
-                                  <div className="min-w-0">
-                                    <div className="truncate font-medium">
-                                      {displayModelName} <span className="text-slate-500">({displayVariantColor})</span>
-                                      {qty > 1 && (
-                                        <span className="ml-1.5 inline-block rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-emerald-800">
-                                          ×{qty}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                                <span className="font-mono text-right shrink-0 tabular-nums">
-                                  ฿{totalFinalPrice.toLocaleString()}
-                                  <span className="text-slate-400 block text-[10px]">
-                                    (ทุน WAC: ฿{Math.round(totalWac).toLocaleString()})
-                                  </span>
-                                </span>
-                              </div>
-                            );
-                          });
-                        })()}
-                        {order.discount > 0 && (
-                          <div className="text-rose-500 font-semibold text-right pt-1 border-t border-dashed border-slate-200">
-                            ส่วนลดบิลเพิ่มเติม: -฿{order.discount.toLocaleString()}
-                          </div>
-                        )}
-                        {order.delivery_type === 'shipping' && ((order.shipping_fee || 0) > 0 || (order.shipping_cost || 0) > 0) && (
-                          <div className="text-slate-500 text-right pt-1 border-t border-dashed border-slate-200 space-y-0.5 font-mono text-[10px]">
-                            {order.shipping_fee !== undefined && order.shipping_fee > 0 && (
-                              <div className="text-emerald-700">ค่าส่งเก็บจากลูกค้า: +฿{order.shipping_fee.toLocaleString()}</div>
-                            )}
-                            {order.shipping_cost !== undefined && order.shipping_cost > 0 && (
-                              <div className="text-rose-600">ต้นทุนค่าจัดส่งจริง: -฿{order.shipping_cost.toLocaleString()}</div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="bg-white border border-slate-100 rounded-xl p-3 text-[11px] space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-600 flex items-center gap-1">
-                            <Truck className="w-3.5 h-3.5 text-emerald-700" />
-                            {order.delivery_type === 'shipping' ? 'ข้อมูลจัดส่ง' : 'ข้อมูลนัดรับ'}
-                          </span>
-                          {!isEditingDelivery && (
-                            <button
-                              type="button"
-                              onClick={() => startEditDelivery(order.id)}
-                              className="min-h-11 px-2 text-sm font-semibold text-emerald-700 hover:text-emerald-900"
-                            >
-                              แก้ไข
-                            </button>
-                          )}
-                        </div>
-
-                        {isEditingDelivery ? (
-                          <div className="space-y-2">
-                            {order.delivery_type === 'shipping' ? (
-                              <input
-                                type="text"
-                                value={trackingNo}
-                                onChange={(event) => setTrackingNo(event.target.value)}
-                                placeholder="เลขพัสดุ"
-                                className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg outline-hidden"
-                              />
-                            ) : (
-                              <div>
-                                <label htmlFor="order-pickup-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันเวลานัดรับ</label>
-                                <div className="erp-date-field">
-                                  <input
-                                    id="order-pickup-date"
-                                    type="datetime-local"
-                                    value={pickupDate}
-                                    onChange={(event) => setPickupDate(event.target.value)}
-                                    className="text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-lg outline-hidden"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                            <select
-                              value={deliveryStatus}
-                              onChange={(event) => setDeliveryStatus(event.target.value as DeliveryStatus)}
-                              className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg outline-hidden"
-                            >
-                              <option value="pending">รอดำเนินการ</option>
-                              <option value="dispatched">ส่งแล้ว / นัดแล้ว</option>
-                              <option value="delivered">สำเร็จ</option>
-                            </select>
-                            <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setEditingDeliveryOrderId(null)}
-                                className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 font-semibold"
-                              >
-                                ยกเลิก
-                              </button>
-                              <button
-                                type="button"
-                                disabled={savingDelivery}
-                                onClick={() => handleSaveDeliveryInfo(order.id)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold disabled:bg-slate-300"
-                              >
-                                {savingDelivery ? 'กำลังบันทึก...' : 'บันทึก'}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="text-slate-500 space-y-1">
-                            {order.delivery_type === 'shipping' ? (
-                              <div>เลขพัสดุ: <strong className="text-slate-700">{delivery?.tracking || '-'}</strong></div>
-                            ) : (
-                              <div>เวลานัดรับ: <strong className="text-slate-700">{delivery?.pickup_datetime || '-'}</strong></div>
-                            )}
-                            <div>
-                              สถานะจัดส่ง: <strong className="text-slate-700">
-                                {delivery?.status === 'delivered' ? 'สำเร็จ' : delivery?.status === 'dispatched' ? 'ส่งแล้ว / นัดแล้ว' : 'รอดำเนินการ'}
-                              </strong>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     </div>
 
-                    {/* Right Price details and fast action togglers */}
-                    <div className="flex flex-row md:flex-col justify-between items-end gap-3 text-right">
-                      {/* Pricing total */}
-                      <div className="space-y-1">
-                        <p className="text-[10px] text-slate-400 uppercase">ยอดบิลรวมสุทธิ</p>
-                        <h4 className="text-base md:text-xl font-bold font-mono text-slate-800">
-                          ฿{orderNetAmount.toLocaleString()}
-                        </h4>
-                        <span className="text-[9px] font-mono text-slate-400 block">
-                          หักลดแล้ว {order.discount > 0 ? `(มีลดเพิ่ม ฿${order.discount})` : ''}
-                          {order.shipping_fee !== undefined && order.shipping_fee > 0 ? ` (+ ค่าส่ง ฿${order.shipping_fee})` : ''}
-                        </span>
-                        <div className="text-[10px] mt-1 font-semibold flex items-center gap-1 justify-end">
-                          <span className="text-slate-400">กำไรสุทธิออเดอร์:</span>
-                          <span className={`font-mono text-xs ${totalBatchProfit >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            ฿{totalBatchProfit.toLocaleString('th-TH', { maximumFractionDigits: 1 })}
-                          </span>
+                    {/* Middle Row: Customer name + compact 1-line item summary + tracking pill */}
+                    <div className="mt-3 flex items-center gap-3">
+                      {firstLine?.itemImage ? (
+                        <img
+                          src={firstLine.itemImage}
+                          alt={firstLine.displayModelName}
+                          className="size-11 shrink-0 rounded-xl border border-bark/10 object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/10 bg-panel text-tan">
+                          <Package className="size-5" aria-hidden="true" />
                         </div>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-ink">
+                            <Users className="size-3.5 shrink-0 text-tan" aria-hidden="true" />
+                            <span className="truncate">{order.customer_name_snapshot || 'ลูกค้าทั่วไป'}</span>
+                          </span>
+                          {delivery?.tracking && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-bark/10 bg-panel px-2 py-0.5 font-mono text-xs font-semibold text-ink tabular-nums">
+                              <Truck className="size-3 text-copper" aria-hidden="true" />
+                              {delivery.tracking}
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-xs text-muted">
+                          {itemSummaryText}
+                        </p>
                       </div>
 
-                      {/* Fast status trigger updater */}
-                      <div className="flex justify-end gap-2 self-end flex-wrap max-w-xs mt-2" id="quick-order-actions">
+                      <ChevronRight
+                        className="hidden size-5 shrink-0 text-tan transition-transform group-hover:translate-x-0.5 group-hover:text-copper sm:block"
+                        aria-hidden="true"
+                      />
+                    </div>
+
+                    {/* Bottom Row: Prominent Net Total (+ subtle profit badge if !hideFinancials) & 1 primary CTA */}
+                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-bark/10 pt-3">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="font-mono text-lg font-extrabold text-ink tabular-nums">
+                          ฿{orderNetAmount.toLocaleString()}
+                        </span>
+                        {!hideFinancials && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+                              totalBatchProfit >= 0
+                                ? 'bg-moss/20 text-bark'
+                                : 'bg-clay/15 text-clay'
+                            }`}
+                          >
+                            กำไร ฿{totalBatchProfit.toLocaleString('th-TH', { maximumFractionDigits: 1 })}
+                          </span>
+                        )}
+                      </div>
+
+                      <div
+                        className="flex items-center gap-2"
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
                         {order.status === 'pending' && (
                           <button
                             type="button"
                             disabled={updatingStatusOrderId === order.id}
-                            onClick={() => handleQuickStatusChange(order.id, 'confirmed')}
-                            className="min-h-10 text-xs bg-slate-900 text-white font-semibold py-2 px-3.5 rounded-xl hover:bg-slate-800 disabled:bg-slate-400 cursor-pointer transition-colors"
+                            onClick={() => void handleQuickStatusChange(order.id, 'confirmed')}
+                            className="min-h-11 rounded-xl bg-bark px-4 text-xs font-bold text-paper transition-colors hover:bg-bark2 disabled:opacity-50"
                           >
-                            {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ยืนยันการโอนเงินแล้ว'}
+                            {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ยืนยันโอน'}
                           </button>
                         )}
                         {order.status === 'confirmed' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => startEditDelivery(order.id, 'dispatched')}
-                              className="min-h-10 text-xs bg-emerald-700 text-white font-semibold py-2 px-3.5 rounded-xl hover:bg-emerald-800 cursor-pointer flex items-center gap-1.5 transition-colors"
-                            >
-                              <Truck className="w-3.5 h-3.5" />
-                              {order.delivery_type === 'shipping' ? 'ใส่เลขพัสดุ & ส่งแล้ว' : 'นัดรับ & ส่งแล้ว'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={updatingStatusOrderId === order.id}
-                              onClick={() => handleQuickStatusChange(order.id, 'shipped')}
-                              className="min-h-10 text-xs bg-slate-100 text-slate-700 border border-slate-200 font-semibold py-2 px-3 rounded-xl hover:bg-slate-200 disabled:opacity-50 cursor-pointer transition-colors"
-                            >
-                              {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ส่งแล้วเลย'}
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            onClick={() => openOrderDetailForDispatch(order.id)}
+                            className="flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors hover:bg-caramel"
+                          >
+                            <Truck className="size-4" aria-hidden="true" />
+                            {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับ/ส่ง'}
+                          </button>
                         )}
                         {order.status === 'shipped' && (
                           <button
                             type="button"
                             disabled={updatingStatusOrderId === order.id}
-                            onClick={() => handleQuickStatusChange(order.id, 'delivered')}
-                            className="min-h-10 text-xs bg-emerald-700 text-white font-semibold py-2 px-3.5 rounded-xl hover:bg-emerald-800 disabled:bg-slate-400 cursor-pointer transition-colors"
+                            onClick={() => void handleQuickStatusChange(order.id, 'delivered')}
+                            className="min-h-11 rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
                           >
-                            {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ยืนยัน: ของส่งถึงมือแล้ว'}
+                            {updatingStatusOrderId === order.id ? 'กำลังอัปเดต...' : 'ถึงมือแล้ว'}
                           </button>
                         )}
                         {order.status === 'delivered' && (
-                          <span className="text-xs text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> ส่งสำเร็จแล้ว
+                          <span className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-moss/45 bg-moss/15 px-3.5 text-xs font-bold text-bark">
+                            <Check className="size-4" aria-hidden="true" /> ส่งสำเร็จ
                           </span>
                         )}
                       </div>
@@ -1663,52 +1732,415 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 );
               })
             ) : (
-              <div className="bg-white p-8 md:p-12 text-center border border-slate-200 rounded-2xl space-y-3">
-                <ShoppingBag className="w-9 h-9 text-slate-300 mx-auto" />
+              <div className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-8 text-center md:p-12">
+                <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-tan">
+                  <ShoppingBag className="size-6" aria-hidden="true" />
+                </div>
                 {setupProgress.hasSalesActivity || hasActiveOrderFilter ? (
                   <div>
-                    <h3 className="text-sm font-extrabold text-slate-800">ไม่พบออเดอร์ตามตัวกรอง</h3>
-                    <p className="text-xs text-slate-500 mt-1">ลองเปลี่ยนสถานะหรือคำค้นหาเพื่อดูบิลอื่น</p>
+                    <h2 className="text-base font-bold text-ink">ไม่พบออเดอร์ตามตัวกรอง</h2>
+                    <p className="mt-1 text-sm text-muted">ลองเปลี่ยนสถานะหรือคำค้นหาเพื่อดูบิลอื่น</p>
                   </div>
                 ) : (
                   <>
                     <div>
-                      <h3 className="text-sm font-extrabold text-slate-800">ยังไม่มีออเดอร์แรก</h3>
-                      <p className="text-xs text-slate-500 mt-1">เปิดบิลขายจากสต็อกพร้อมขาย แล้วระบบจะตัดคลังและบันทึกกำไรให้</p>
+                      <h2 className="text-base font-bold text-ink">ยังไม่มีออเดอร์แรก</h2>
+                      <p className="mt-1 text-sm text-muted">
+                        เปิดบิลขายจากสต็อกพร้อมขาย แล้วระบบจะตัดคลังและบันทึกกำไรให้
+                      </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleStartAdding()}
-                      className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl cursor-pointer"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-5 text-sm font-bold text-white transition-colors hover:bg-caramel"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="size-4" aria-hidden="true" />
                       เปิดบิลขายแรก
                     </button>
                   </>
                 )}
-	              </div>
-	            )}
-	          </div>
+              </div>
+            )}
+          </div>
 
-	          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 bg-white border border-slate-100 rounded-2xl p-4">
-	            <span>
-	              แสดง {visibleOrders.length.toLocaleString('th-TH')} จาก {ordersTotalCount.toLocaleString('th-TH')} บิล
-	            </span>
-	            {ordersHasMore && (
-	              <button
-	                type="button"
-	                onClick={() => loadMoreOrders()}
-	                disabled={loadingOrders}
-	                className="self-start sm:self-auto px-4 py-2 rounded-xl bg-slate-900 text-white font-bold disabled:bg-slate-300"
-	              >
-	                {loadingOrders ? 'กำลังโหลด...' : 'โหลดออเดอร์เพิ่มเติม'}
-	              </button>
-	            )}
-	          </div>
-	        </div>
-	      )}
+          {/* Pagination Footer */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-bark/10 bg-paper p-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+            <span className="tabular-nums">
+              แสดง {visibleOrders.length.toLocaleString('th-TH')} จาก {ordersTotalCount.toLocaleString('th-TH')} บิล
+            </span>
+            {ordersHasMore && (
+              <button
+                type="button"
+                onClick={() => void loadMoreOrders()}
+                disabled={loadingOrders}
+                className="min-h-11 self-start rounded-xl bg-bark px-4 text-xs font-bold text-paper transition-colors hover:bg-bark2 disabled:opacity-50 sm:self-auto"
+              >
+                {loadingOrders ? 'กำลังโหลด...' : 'โหลดออเดอร์เพิ่มเติม'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-      {/* Quick Customer modal removed */}
+      {/* --- ORDER DETAIL BOTTOM SHEET --- */}
+      <BottomSheet
+        open={Boolean(selectedOrder)}
+        onClose={closeOrderDetail}
+        title={selectedOrder ? `ออเดอร์ ${selectedOrder.id.replace('ord-', '#')}` : 'รายละเอียดออเดอร์'}
+        subtitle={selectedOrder ? `${selectedOrder.customer_name_snapshot || 'ลูกค้าทั่วไป'} · ${selectedOrder.date}` : undefined}
+        headerExtra={
+          selectedOrder ? (
+            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClassMap[selectedOrder.status]}`}>
+              {selectedOrder.status === 'delivered' && <Check className="size-3.5" aria-hidden="true" />}
+              {statusTextMap[selectedOrder.status]}
+            </span>
+          ) : undefined
+        }
+        maxWidthClass="max-w-xl"
+        footer={
+          selectedOrder ? (
+            <div className="space-y-2.5">
+              {/* Primary Status Action(s) */}
+              {selectedOrder.status === 'pending' && (
+                <button
+                  type="button"
+                  disabled={updatingStatusOrderId === selectedOrder.id}
+                  onClick={() => void handleQuickStatusChange(selectedOrder.id, 'confirmed')}
+                  className="min-h-11 w-full rounded-xl bg-bark px-4 text-sm font-bold text-paper transition-colors hover:bg-bark2 disabled:opacity-50"
+                >
+                  {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ยืนยันการโอนเงินแล้ว'}
+                </button>
+              )}
+
+              {selectedOrder.status === 'confirmed' && !isEditingSelectedDelivery && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      startEditDelivery(selectedOrder.id, 'dispatched');
+                      window.setTimeout(() => {
+                        deliverySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }, 80);
+                    }}
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-copper px-4 text-sm font-bold text-white transition-colors hover:bg-caramel"
+                  >
+                    <Truck className="size-4" aria-hidden="true" />
+                    {selectedOrder.delivery_type === 'shipping' ? 'ใส่เลขพัสดุ & ส่งแล้ว' : 'นัดรับ & ส่งแล้ว'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={updatingStatusOrderId === selectedOrder.id}
+                    onClick={() => void handleQuickStatusChange(selectedOrder.id, 'shipped')}
+                    className="min-h-11 rounded-xl border border-bark/15 bg-panel px-4 text-sm font-bold text-ink transition-colors hover:bg-bark/10 disabled:opacity-50"
+                  >
+                    {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ส่งแล้วเลย'}
+                  </button>
+                </div>
+              )}
+
+              {selectedOrder.status === 'shipped' && (
+                <button
+                  type="button"
+                  disabled={updatingStatusOrderId === selectedOrder.id}
+                  onClick={() => void handleQuickStatusChange(selectedOrder.id, 'delivered')}
+                  className="min-h-11 w-full rounded-xl bg-copper px-4 text-sm font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                >
+                  {updatingStatusOrderId === selectedOrder.id ? 'กำลังอัปเดต...' : 'ยืนยัน: ของส่งถึงมือแล้ว'}
+                </button>
+              )}
+
+              {/* Edit & Delete Actions */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleStartEditOrder(selectedOrder)}
+                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-bark/15 bg-paper px-3 text-sm font-semibold text-ink transition-colors hover:bg-cream"
+                >
+                  <Edit3 className="size-4 text-copper" aria-hidden="true" />
+                  แก้ไขออเดอร์
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteOrder(selectedOrder)}
+                  className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-clay/30 bg-clay/5 px-3 text-sm font-semibold text-clay transition-colors hover:bg-clay/15"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  ลบออเดอร์
+                </button>
+              </div>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedOrder && (
+          <div className="space-y-4">
+            {/* Metadata Pills */}
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-bark/10 bg-cream px-2.5 py-1 font-medium text-ink">
+                <Users className="size-3.5 text-copper" aria-hidden="true" />
+                {selectedOrder.customer_name_snapshot || 'ลูกค้าทั่วไป'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-bark/10 bg-cream px-2.5 py-1 font-medium text-muted tabular-nums">
+                <Calendar className="size-3.5 text-tan" aria-hidden="true" />
+                {selectedOrder.date}
+              </span>
+              <span className="rounded-lg border border-bark/10 bg-cream px-2.5 py-1 font-medium text-muted">
+                ผ่าน {channelTextMap[selectedOrder.channel]}
+              </span>
+              <span className="rounded-lg border border-bark/10 bg-cream px-2.5 py-1 font-medium text-muted">
+                {selectedOrder.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับหน้าร้าน'}
+              </span>
+            </div>
+
+            {/* Grouped Item List */}
+            <div className="space-y-2.5 rounded-2xl border border-bark/10 bg-cream p-3.5">
+              <div className="flex items-center justify-between border-b border-bark/10 pb-2 text-xs font-bold text-muted">
+                <span>รายการสินค้า ({selectedOrder.items.length} ชิ้น)</span>
+                <span>ยอดรวม</span>
+              </div>
+              <div className="divide-y divide-bark/10">
+                {selectedOrderLines.map(({
+                  key,
+                  qty,
+                  totalFinalPrice,
+                  totalWac,
+                  displayBrandName,
+                  displayModelName,
+                  displayVariantColor,
+                  itemImage
+                }) => (
+                  <div key={key} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {itemImage ? (
+                        <img
+                          src={itemImage}
+                          alt={`${displayBrandName} ${displayModelName}`}
+                          className="size-12 shrink-0 cursor-zoom-in rounded-xl border border-bark/15 object-cover transition-transform active:scale-95"
+                          referrerPolicy="no-referrer"
+                          title="คลิกเพื่อขยายดูรูปภาพ"
+                          onClick={() => {
+                            setPreviewImage(itemImage);
+                            setPreviewTitle(`${displayBrandName} ${displayModelName}`);
+                          }}
+                        />
+                      ) : (
+                        <div className="grid size-12 shrink-0 place-items-center rounded-xl border border-bark/10 bg-panel text-tan">
+                          <ImageIcon className="size-5" aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">
+                          {displayModelName}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                          <span>สี {displayVariantColor}</span>
+                          <span className="rounded-md bg-panel px-1.5 py-0.5 font-mono text-xs font-bold text-bark tabular-nums">
+                            ×{qty}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="text-sm font-bold text-ink">
+                        ฿{totalFinalPrice.toLocaleString()}
+                      </div>
+                      <div className="text-xs text-muted">
+                        ทุน WAC: {hideFinancials ? MASKED_AMOUNT : `฿${Math.round(totalWac).toLocaleString()}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Financial Breakdown */}
+            <div className="space-y-2 rounded-2xl border border-bark/10 bg-cream p-4 text-sm">
+              <div className="flex items-center justify-between text-muted">
+                <span>ยอดรวมสินค้า</span>
+                <span className="font-mono font-semibold text-ink tabular-nums">
+                  ฿{selectedOrderSubtotal.toLocaleString()}
+                </span>
+              </div>
+
+              {selectedOrder.discount > 0 && (
+                <div className="flex items-center justify-between text-clay">
+                  <span>ส่วนลดท้ายบิล</span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    -฿{selectedOrder.discount.toLocaleString()}
+                  </span>
+                </div>
+              )}
+
+              {selectedOrder.delivery_type === 'shipping' && (selectedOrder.shipping_fee || 0) > 0 && (
+                <div className="flex items-center justify-between text-muted">
+                  <span>ค่าส่งเก็บจากลูกค้า</span>
+                  <span className="font-mono font-semibold text-ink tabular-nums">
+                    +฿{(selectedOrder.shipping_fee || 0).toLocaleString()}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between border-t border-bark/10 pt-2.5">
+                <span className="font-bold text-ink">ยอดบิลรวมสุทธิ</span>
+                <span className="font-mono text-lg font-extrabold text-ink tabular-nums">
+                  ฿{selectedOrderNet.toLocaleString()}
+                </span>
+              </div>
+
+              {/* Internal Cost & Profit block */}
+              <div className="mt-2 space-y-1.5 rounded-xl border border-bark/10 bg-panel/60 p-3 text-xs">
+                {selectedOrder.delivery_type === 'shipping' && (selectedOrder.shipping_cost || 0) > 0 && (
+                  <div className="flex items-center justify-between text-muted">
+                    <span>ต้นทุนค่าจัดส่งจริง</span>
+                    <span className={`font-mono font-semibold tabular-nums ${hideFinancials ? 'text-muted' : 'text-clay'}`}>
+                      {hideFinancials ? MASKED_AMOUNT : `-฿${(selectedOrder.shipping_cost || 0).toLocaleString()}`}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between text-muted">
+                  <span>ต้นทุนสินค้ารวม (WAC)</span>
+                  <span className="font-mono font-semibold text-ink tabular-nums">
+                    {hideFinancials ? MASKED_AMOUNT : `฿${Math.round(selectedOrderCogs).toLocaleString()}`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-bark/10 pt-1.5 text-sm font-bold">
+                  <span className="text-ink">กำไรสุทธิออเดอร์</span>
+                  <span
+                    className={`font-mono tabular-nums ${
+                      hideFinancials
+                        ? 'text-muted'
+                        : selectedOrderProfit >= 0
+                          ? 'text-ink'
+                          : 'text-clay'
+                    }`}
+                  >
+                    {hideFinancials
+                      ? MASKED_AMOUNT
+                      : `฿${selectedOrderProfit.toLocaleString('th-TH', { maximumFractionDigits: 1 })}`}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Delivery / Pickup Section with Inline Editor */}
+            <div ref={deliverySectionRef} className="space-y-3 rounded-2xl border border-bark/10 bg-paper p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                  <Truck className="size-4 text-copper" aria-hidden="true" />
+                  {selectedOrder.delivery_type === 'shipping' ? 'ข้อมูลจัดส่งพัสดุ' : 'ข้อมูลนัดรับสินค้า'}
+                </span>
+                {!isEditingSelectedDelivery && (
+                  <button
+                    type="button"
+                    onClick={() => startEditDelivery(selectedOrder.id)}
+                    className="min-h-11 rounded-xl px-3 text-xs font-bold text-copper transition-colors hover:bg-panel"
+                  >
+                    แก้ไข
+                  </button>
+                )}
+              </div>
+
+              {isEditingSelectedDelivery ? (
+                <div className="space-y-3 rounded-xl border border-copper/30 bg-cream p-3.5">
+                  {selectedOrder.delivery_type === 'shipping' ? (
+                    <div>
+                      <label htmlFor="sheet-tracking-no" className="mb-1 block text-xs font-semibold text-muted">
+                        เลขพัสดุ (Tracking Number)
+                      </label>
+                      <input
+                        id="sheet-tracking-no"
+                        type="text"
+                        value={trackingNo}
+                        onChange={(event) => setTrackingNo(event.target.value)}
+                        placeholder="กรอกเลขพัสดุ เช่น TH0123456789"
+                        className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm text-ink outline-hidden focus:border-copper"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label htmlFor="order-pickup-date" className="mb-1 block text-xs font-semibold text-muted">
+                        วันเวลานัดรับ
+                      </label>
+                      <div className="erp-date-field">
+                        <input
+                          id="order-pickup-date"
+                          type="datetime-local"
+                          value={pickupDate}
+                          onChange={(event) => setPickupDate(event.target.value)}
+                          className="rounded-xl border border-bark/15 bg-paper px-3 py-2 text-sm text-ink outline-hidden focus:border-copper"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="sheet-delivery-status" className="mb-1 block text-xs font-semibold text-muted">
+                      สถานะการจัดส่ง
+                    </label>
+                    <select
+                      id="sheet-delivery-status"
+                      value={deliveryStatus}
+                      onChange={(event) => setDeliveryStatus(event.target.value as DeliveryStatus)}
+                      className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm font-medium text-ink outline-hidden focus:border-copper"
+                    >
+                      <option value="pending">รอดำเนินการ</option>
+                      <option value="dispatched">ส่งแล้ว / นัดแล้ว</option>
+                      <option value="delivered">สำเร็จ</option>
+                    </select>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingDeliveryOrderId(null)}
+                      className="min-h-11 rounded-xl border border-bark/15 bg-paper px-4 text-xs font-semibold text-muted hover:bg-panel hover:text-ink"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingDelivery}
+                      onClick={() => void handleSaveDeliveryInfo(selectedOrder.id)}
+                      className="min-h-11 rounded-xl bg-copper px-5 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                    >
+                      {savingDelivery ? 'กำลังบันทึก...' : 'บันทึกจัดส่ง'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5 text-sm text-muted">
+                  {selectedOrder.delivery_type === 'shipping' ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span>เลขพัสดุ</span>
+                      <strong className="font-mono text-ink tabular-nums">
+                        {selectedOrderDelivery?.tracking || '-'}
+                      </strong>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <span>เวลานัดรับ</span>
+                      <strong className="font-mono text-ink tabular-nums">
+                        {selectedOrderDelivery?.pickup_datetime || '-'}
+                      </strong>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span>สถานะจัดส่ง</span>
+                    <strong className="text-ink">
+                      {selectedOrderDelivery?.status === 'delivered'
+                        ? 'สำเร็จ'
+                        : selectedOrderDelivery?.status === 'dispatched'
+                          ? 'ส่งแล้ว / นัดแล้ว'
+                          : 'รอดำเนินการ'}
+                    </strong>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </BottomSheet>
 
       {/* --- IMAGE LIGHTBOX MODAL --- */}
       <ImageLightbox

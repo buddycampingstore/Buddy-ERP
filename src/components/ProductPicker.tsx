@@ -1,11 +1,14 @@
-import { useId, useRef, useState } from 'react';
-import { Check, Search, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Package, Search, X } from 'lucide-react';
 import type { AppData } from '../types';
+import { BottomSheet } from './BottomSheet';
 
 export interface ProductOption {
   id: string;
   name: string;
   stock: number;
+  image?: string;
+  price?: number;
 }
 
 export function getProductOptions(
@@ -18,7 +21,13 @@ export function getProductOptions(
     const model = models.get(variant.model_id);
     const brand = model && brands.get(model.brand_id);
     if (variant.is_active === false || !model || !brand) return [];
-    return [{ id: variant.id, name: `${brand.name} · ${model.name} · ${variant.color}`, stock: stock.get(variant.id) ?? variant.qty_in_stock }];
+    return [{
+      id: variant.id,
+      name: `${brand.name} · ${model.name} · ${variant.color}`,
+      stock: stock.get(variant.id) ?? variant.qty_in_stock,
+      image: variant.image || model.image,
+      price: variant.standard_sale_price,
+    }];
   }).sort((a, b) => a.name.localeCompare(b.name, 'th'));
 }
 
@@ -29,66 +38,185 @@ export function ProductPicker({ options, value, fallbackName, onChange, forSale 
   onChange: (value: string) => void;
   forSale?: boolean;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const titleId = useId();
+  const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
+
   const selected = options.find(option => option.id === value);
-  const tokens = query.toLocaleLowerCase('th').trim().split(/\s+/);
-  const matches = options.filter(option => tokens.every(token => option.name.toLocaleLowerCase('th').includes(token)));
+  const tokens = query.toLocaleLowerCase('th').trim().split(/\s+/).filter(Boolean);
+  const matches = tokens.length === 0
+    ? options
+    : options.filter(option => tokens.every(token => option.name.toLocaleLowerCase('th').includes(token)));
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const frame = requestAnimationFrame(() => {
+      searchRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
 
   const open = () => {
     setQuery('');
-    dialogRef.current?.showModal();
-    searchRef.current?.focus();
+    setIsOpen(true);
+  };
+
+  const close = () => {
+    setIsOpen(false);
+    requestAnimationFrame(() => {
+      triggerRef.current?.focus();
+    });
+  };
+
+  const renderStockPill = (stockCount: number) => {
+    if (stockCount <= 0) {
+      return (
+        <span className="inline-flex shrink-0 items-center rounded-full bg-clay/12 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-clay">
+          หมดสต็อก
+        </span>
+      );
+    }
+    if (stockCount <= 3) {
+      return (
+        <span className="inline-flex shrink-0 items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-amber-900">
+          เหลือ {stockCount} ชิ้น
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-moss/20 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-bark">
+        <span className="size-1.5 rounded-full bg-moss" aria-hidden="true" />
+        คงเหลือ {stockCount} ชิ้น
+      </span>
+    );
   };
 
   return (
     <>
-      <button ref={triggerRef} type="button" onClick={open} aria-haspopup="dialog"
-        className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm font-medium text-slate-800 transition-colors hover:border-emerald-700">
-        <Search className="size-4 shrink-0 text-slate-500" aria-hidden="true" />
-        <span className="wrap-anywhere">{selected?.name ?? fallbackName ?? 'เลือกสินค้า'}</span>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={open}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-bark/15 bg-paper px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-copper"
+      >
+        {selected?.image ? (
+          <img
+            src={selected.image}
+            alt=""
+            className="size-6 shrink-0 rounded-md border border-bark/10 bg-panel object-cover"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
+        )}
+        <span className={`min-w-0 flex-1 wrap-anywhere ${selected || fallbackName ? 'text-ink' : 'text-muted'}`}>
+          {selected?.name ?? fallbackName ?? 'เลือกสินค้า'}
+        </span>
       </button>
-      <dialog ref={dialogRef} aria-labelledby={titleId} onClose={() => triggerRef.current?.focus()}
-        className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[min(38rem,80dvh)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 open:flex backdrop:bg-slate-950/50">
-        <div className="p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id={titleId} className="text-lg font-bold">เลือกสินค้า</h2>
-            <button type="button" onClick={() => dialogRef.current?.close()} aria-label="ปิดตัวเลือกสินค้า"
-              className="grid size-11 place-items-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100">
-              <X className="size-5" aria-hidden="true" />
-            </button>
-          </div>
-          <input ref={searchRef} type="search" inputMode="search" aria-label="ค้นหายี่ห้อ รุ่น หรือสี"
-            placeholder="ค้นหายี่ห้อ รุ่น หรือสี" value={query} onChange={event => setQuery(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === 'Enter') event.preventDefault();
-            }}
-            className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-base placeholder:text-slate-500" />
-        </div>
-        <ul className="min-h-0 divide-y divide-slate-100 overflow-y-auto overscroll-contain border-t border-slate-100 px-2 py-1">
-          {matches.length === 0 ? (
-            <li className="px-3 py-4 text-sm text-slate-600" role="status">ไม่พบสินค้า ลองค้นด้วยชื่อรุ่นหรือสี</li>
-          ) : matches.map(option => (
-            <li key={option.id}>
-              <button type="button" aria-pressed={value === option.id} disabled={forSale && option.stock === 0}
+
+      <BottomSheet
+        open={isOpen}
+        onClose={close}
+        title="เลือกสินค้า"
+        subtitle={`แสดง ${matches.length} จาก ${options.length} รายการ`}
+        maxWidthClass="max-w-lg"
+        headerExtra={
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              inputMode="search"
+              aria-label="ค้นหายี่ห้อ รุ่น หรือสี"
+              placeholder="ค้นหายี่ห้อ รุ่น หรือสี..."
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.preventDefault();
+              }}
+              className="min-h-11 w-full rounded-xl border border-bark/15 bg-cream pl-10 pr-11 text-base text-ink placeholder:text-muted/75 focus-visible:outline-2 focus-visible:outline-copper"
+            />
+            {query && (
+              <button
+                type="button"
                 onClick={() => {
-                  onChange(option.id);
-                  dialogRef.current?.close();
+                  setQuery('');
+                  searchRef.current?.focus();
                 }}
-                className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 aria-pressed:bg-emerald-50 disabled:text-slate-500 disabled:hover:bg-white">
-                <span className="flex min-w-0 items-center gap-2 font-medium">
-                  {value === option.id && <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
-                  <span className="wrap-anywhere">{option.name}</span>
-                </span>
-                <span className="shrink-0 text-xs text-slate-600">{option.stock > 0 ? `คงเหลือ ${option.stock} ชิ้น` : 'หมดสต็อก'}</span>
+                aria-label="ล้างคำค้นหา"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-muted transition-colors hover:bg-panel hover:text-ink"
+              >
+                <X className="size-4" aria-hidden="true" />
               </button>
+            )}
+          </div>
+        }
+      >
+        <ul className="-mx-2 divide-y divide-bark/8">
+          {matches.length === 0 ? (
+            <li className="px-3 py-8 text-center text-sm text-muted" role="status">
+              ไม่พบสินค้า ลองค้นด้วยชื่อยี่ห้อ รุ่น หรือสี
             </li>
-          ))}
+          ) : (
+            matches.map((option) => {
+              const isSelected = value === option.id;
+              const isDisabled = forSale && option.stock <= 0;
+              return (
+                <li key={option.id} className="py-1 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    disabled={isDisabled}
+                    onClick={() => {
+                      onChange(option.id);
+                      close();
+                    }}
+                    className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm transition-colors hover:bg-cream aria-pressed:bg-panel aria-pressed:ring-1 aria-pressed:ring-copper/45 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                  >
+                    {option.image ? (
+                      <img
+                        src={option.image}
+                        alt=""
+                        className="size-11 shrink-0 rounded-xl border border-bark/10 bg-panel object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/10 bg-panel text-muted">
+                        <Package className="size-5" aria-hidden="true" />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        {isSelected && (
+                          <Check className="size-4 shrink-0 text-copper" aria-hidden="true" />
+                        )}
+                        <span className="font-semibold leading-snug text-ink wrap-anywhere">
+                          {option.name}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {option.price != null && option.price > 0 && (
+                          <span className="text-xs font-semibold tabular-nums text-copper">
+                            ฿{option.price.toLocaleString('th-TH')}
+                          </span>
+                        )}
+                        {renderStockPill(option.stock)}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              );
+            })
+          )}
         </ul>
-      </dialog>
+      </BottomSheet>
     </>
   );
 }

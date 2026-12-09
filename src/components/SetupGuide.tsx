@@ -35,27 +35,27 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
 
   return (
     <section
-      className={`bg-white border border-emerald-100 rounded-2xl p-4 md:p-5 shadow-xs space-y-4 ${className}`}
+      className={`space-y-4 rounded-2xl border border-bark/12 bg-paper p-4 shadow-xs md:p-5 ${className}`}
       id="setup-guide"
     >
-      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
-          <h2 className="text-sm font-extrabold text-slate-800">เริ่มใช้งานตามลำดับนี้</h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <h2 className="text-sm font-bold text-ink">เริ่มใช้งานตามลำดับนี้</h2>
+          <p className="mt-1 text-xs text-muted">
             สร้างข้อมูลสินค้าให้ครบก่อนรับเข้าและเปิดบิลขาย
           </p>
         </div>
         <button
           type="button"
           onClick={handlePrimaryAction}
-          className="self-start bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="flex min-h-11 self-start items-center gap-1.5 rounded-xl bg-copper px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-bark2"
         >
-          {currentStep.ctaLabel}
-          <ArrowRight className="w-4 h-4" />
+          <span>{currentStep.ctaLabel}</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
         {progress.steps.map((step, index) => {
           const isDone = step.state === 'done';
           const isCurrent = step.state === 'current';
@@ -64,38 +64,39 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
           return (
             <div
               key={step.id}
-              className={`min-h-24 rounded-xl border p-3 text-left transition-colors ${
+              className={`min-h-24 rounded-xl border p-3.5 text-left transition-colors ${
                 isCurrent
-                  ? 'border-emerald-200 bg-emerald-50/65'
+                  ? 'border-copper/45 bg-panel/80'
                   : isDone
-                    ? 'border-slate-100 bg-slate-50/70'
-                    : 'border-slate-100 bg-white text-slate-400'
+                    ? 'border-bark/10 bg-cream'
+                    : 'border-bark/8 bg-paper text-muted/75'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono font-bold text-slate-400">
+                <span className="font-mono text-xs font-bold tabular-nums text-muted">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <Icon
-                  className={`w-4 h-4 ${
-                    isDone ? 'text-emerald-700' : isCurrent ? 'text-emerald-700' : 'text-slate-300'
+                  className={`size-4 ${
+                    isDone ? 'text-moss' : isCurrent ? 'text-copper' : 'text-bark/25'
                   }`}
+                  aria-hidden="true"
                 />
               </div>
               <div className="mt-2">
-                <p className={`text-xs font-extrabold ${isCurrent || isDone ? 'text-slate-800' : 'text-slate-400'}`}>
+                <p className={`text-xs font-bold ${isCurrent || isDone ? 'text-ink' : 'text-muted/80'}`}>
                   {step.label}
                 </p>
-                <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
+                <p className="mt-1 text-xs leading-relaxed text-muted">
                   {step.description}
                 </p>
                 <span
-                  className={`inline-block mt-2 text-[10px] font-bold rounded-full px-2 py-0.5 ${
+                  className={`mt-2.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     isCurrent
-                      ? 'bg-emerald-700 text-white'
+                      ? 'bg-copper text-white'
                       : isDone
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-400'
+                        ? 'bg-moss/20 text-bark'
+                        : 'bg-panel text-muted'
                   }`}
                 >
                   {stateLabel[step.state]}

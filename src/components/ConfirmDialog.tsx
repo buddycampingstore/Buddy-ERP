@@ -57,30 +57,30 @@ export function useConfirm() {
       onClick={(event) => {
         if (event.target === event.currentTarget) settle(false);
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50"
+      className="erp m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl backdrop:bg-bark/55 backdrop:backdrop-blur-[2px]"
     >
-      <div className="space-y-4 p-5">
-        <div className="flex items-start gap-3">
+      <div className="space-y-5 p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
           {pending.tone === 'danger' && (
-            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+            <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-clay/12 text-clay">
               <AlertTriangle className="size-5" aria-hidden="true" />
             </div>
           )}
-          <div className="min-w-0 space-y-1">
-            <h2 id={titleId} className="text-base font-bold text-slate-900">
+          <div className="min-w-0 space-y-1.5">
+            <h2 id={titleId} className="text-base font-bold text-ink">
               {pending.title}
             </h2>
-            <p id={messageId} className="whitespace-pre-line text-sm leading-relaxed text-slate-600">
+            <p id={messageId} className="whitespace-pre-line text-sm leading-relaxed text-muted">
               {pending.message}
             </p>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex justify-end gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => settle(false)}
-            className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            className="min-h-11 rounded-xl border border-bark/15 bg-cream px-4 text-sm font-semibold text-ink transition-colors hover:bg-panel"
           >
             {pending.cancelLabel || 'ยกเลิก'}
           </button>
@@ -90,8 +90,8 @@ export function useConfirm() {
             onClick={() => settle(true)}
             className={`min-h-11 rounded-xl px-4 text-sm font-semibold text-white transition-colors ${
               pending.tone === 'danger'
-                ? 'bg-rose-600 hover:bg-rose-700'
-                : 'bg-emerald-700 hover:bg-emerald-800'
+                ? 'bg-clay hover:bg-clay/90'
+                : 'bg-copper hover:bg-bark2'
             }`}
           >
             {pending.confirmLabel || 'ยืนยัน'}

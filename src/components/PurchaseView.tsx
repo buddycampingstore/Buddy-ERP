@@ -6,9 +6,10 @@
 import React, { useState } from 'react';
 import { getLocalDate } from '../lib/finance';
 import { ProductPicker, getProductOptions } from './ProductPicker';
+import { BottomSheet } from './BottomSheet';
+import { ImageLightbox } from './ImageLightbox';
 import {
   AppData,
-  Variant,
   PurchaseBatch
 } from '../types';
 import { SetupProgress, SetupTargetTab } from '../lib/setupProgress';
@@ -19,15 +20,14 @@ import {
   Truck,
   Package,
   Check,
-  Clock,
   ChevronRight,
-  ChevronDown,
   Image as ImageIcon,
   Search,
   X,
-  AlertTriangle
+  AlertTriangle,
+  ArrowLeft,
+  FileText
 } from 'lucide-react';
-import { ImageLightbox } from './ImageLightbox';
 
 interface PurchaseViewProps {
   data: AppData;
@@ -52,6 +52,7 @@ interface PurchaseViewProps {
   quickOpen?: boolean;
   onConsumeQuickOpen?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  hideFinancials?: boolean;
 }
 
 interface NewBatchItem {
@@ -59,6 +60,8 @@ interface NewBatchItem {
   qty: number;
   unit_price: number | '';
 }
+
+const MASKED_AMOUNT = '฿ •••••';
 
 export const PurchaseView: React.FC<PurchaseViewProps> = ({
   data,
@@ -76,7 +79,8 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   onClearPrefill,
   quickOpen,
   onConsumeQuickOpen,
-  onDirtyChange
+  onDirtyChange,
+  hideFinancials = false
 }) => {
   const brandById = React.useMemo(() => new Map(data.brands.map((brand) => [brand.id, brand])), [data.brands]);
   const modelById = React.useMemo(() => new Map(data.models.map((model) => [model.id, model])), [data.models]);
@@ -96,7 +100,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const [savingBatch, setSavingBatch] = useState(false);
   const [saveError, setSaveError] = useState('');
   const savingRef = React.useRef(false);
-  const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [historySearch, setHistorySearch] = useState('');
 
   // --- IMAGE LIGHTBOX STATE ---
@@ -112,31 +116,42 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     { variant_id: '', qty: 1, unit_price: '' }
   ]);
 
-  const optionalNumberInputValue = (value: number) => value === 0 ? '' : value;
+  const optionalNumberInputValue = (value: number) => (value === 0 ? '' : value);
+
+  const formatHistoryMoney = (amount: number, options?: Intl.NumberFormatOptions) => {
+    if (hideFinancials) return MASKED_AMOUNT;
+    return `฿${amount.toLocaleString('th-TH', options)}`;
+  };
+
+  const resolveBatchItemDisplay = (item: PurchaseBatch['items'][number]) => {
+    const variant = variantById.get(item.variant_id);
+    const model = variant ? modelById.get(variant.model_id) : null;
+    const brand = model ? brandById.get(model.brand_id) : null;
+    return {
+      image: variant?.image || model?.image || '',
+      brandName: brand?.name || item.brand_name_snapshot || 'อิสระ',
+      modelName: model?.name || item.model_name_snapshot || 'สินค้าเดิม',
+      variantColor: variant?.color || item.variant_color_snapshot || 'ไม่ทราบสี'
+    };
+  };
 
   // --- HANDLERS ---
   const handleAddItemRow = () => {
-    setItems([
-      ...items,
+    setItems((prev) => [
+      ...prev,
       { variant_id: '', qty: 1, unit_price: '' }
     ]);
   };
 
   const handleRemoveItemRow = (index: number) => {
     if (items.length === 1) return;
-    setItems(items.filter((_, i) => i !== index));
+    setItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleUpdateItemRow = (index: number, field: keyof NewBatchItem, value: any) => {
-    setItems(prev => prev.map((item, i) => {
-      if (i === index) {
-        return {
-          ...item,
-          [field]: value
-        };
-      }
-      return item;
-    }));
+  const handleUpdateItemRow = (index: number, field: keyof NewBatchItem, value: string | number) => {
+    setItems((prev) => prev.map((item, i) => (
+      i === index ? { ...item, [field]: value } : item
+    )));
   };
 
   const handleSaveBatch = async (e: React.FormEvent) => {
@@ -149,7 +164,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       setSaveError('รอให้โหลดรายการสินค้าล่าสุดก่อนบันทึก');
       return;
     }
-    if (items.some(item => !item.variant_id || !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.unit_price === '' || item.unit_price < 0)) {
+    if (items.some((item) => !item.variant_id || !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.unit_price === '' || item.unit_price < 0)) {
       setSaveError('เลือกสินค้าและกรอกจำนวนกับต้นทุนต่อชิ้นให้ครบทุกแถว');
       return;
     }
@@ -157,9 +172,16 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     savingRef.current = true;
     setSavingBatch(true);
     try {
-      const batchId = await addPurchaseBatch(date, shippingCost, otherCost, items.map(item => ({
-        ...item, unit_price: Number(item.unit_price)
-      })), note);
+      const batchId = await addPurchaseBatch(
+        date,
+        shippingCost,
+        otherCost,
+        items.map((item) => ({
+          ...item,
+          unit_price: Number(item.unit_price)
+        })),
+        note
+      );
       if (batchId) {
         alert('บันทึกรับสินค้าเข้าคลังแล้ว');
         setIsAdding(false);
@@ -170,8 +192,9 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
         setNote('');
         setItems([{ variant_id: '', qty: 1, unit_price: '' }]);
       }
-    } catch (err: any) {
-      setSaveError('บันทึกรับเข้าไม่สำเร็จ (' + (err.message || err) + ')');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      setSaveError('บันทึกรับเข้าไม่สำเร็จ (' + message + ')');
     } finally {
       savingRef.current = false;
       setSavingBatch(false);
@@ -232,7 +255,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   }, [ensureProductsLoaded, loadingProducts, onConsumeQuickOpen, productOptions.length, productsLoaded, quickOpen]);
 
   const isFormDirty = isAdding && (
-    items.some(i => i.variant_id !== '' || i.unit_price !== '') ||
+    items.some((i) => i.variant_id !== '' || i.unit_price !== '') ||
     shippingCost > 0 ||
     otherCost > 0 ||
     note.trim() !== ''
@@ -245,7 +268,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
   const variantRowCounts = React.useMemo(() => {
     const counts = new Map<string, number>();
-    items.forEach(item => {
+    items.forEach((item) => {
       if (item.variant_id) counts.set(item.variant_id, (counts.get(item.variant_id) || 0) + 1);
     });
     return counts;
@@ -254,11 +277,11 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const filteredBatches = React.useMemo(() => {
     const q = historySearch.toLocaleLowerCase('th').trim();
     if (!q) return data.purchaseBatches;
-    return data.purchaseBatches.filter(batch => {
+    return data.purchaseBatches.filter((batch) => {
       if (batch.id.toLocaleLowerCase('th').includes(q)) return true;
       if (batch.date.toLocaleLowerCase('th').includes(q)) return true;
       if ((batch.note || '').toLocaleLowerCase('th').includes(q)) return true;
-      return batch.items.some(item => {
+      return batch.items.some((item) => {
         const variant = variantById.get(item.variant_id);
         const model = variant ? modelById.get(variant.model_id) : null;
         const brand = model ? brandById.get(model.brand_id) : null;
@@ -275,44 +298,75 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     });
   }, [brandById, data.purchaseBatches, historySearch, modelById, variantById]);
 
-  // --- CALCULATIONS FOR PREVIEW ---
-  const totalQty_ใหม่ = items.reduce((sum, i) => sum + i.qty, 0);
-  const totalItemCost_ใหม่ = items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
-  const totalOverhead_ใหม่ = shippingCost + otherCost;
-  const actualOverheadPerUnit = totalQty_ใหม่ > 0 ? (totalOverhead_ใหม่ / totalQty_ใหม่) : 0;
+  const selectedBatch = React.useMemo(
+    () => (selectedBatchId ? data.purchaseBatches.find((b) => b.id === selectedBatchId) ?? null : null),
+    [data.purchaseBatches, selectedBatchId]
+  );
+
+  const selectedBatchMetrics = React.useMemo(() => {
+    if (!selectedBatch) {
+      return { totalQty: 0, itemsSum: 0, totalOverhead: 0, completeCost: 0, overheadPerUnit: 0 };
+    }
+    const totalQty = selectedBatch.items.reduce((sum, i) => sum + i.qty, 0);
+    const itemsSum = selectedBatch.items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
+    const totalOverhead = selectedBatch.shipping_cost + selectedBatch.other_cost;
+    const completeCost = itemsSum + totalOverhead;
+    const overheadPerUnit = totalQty > 0 ? totalOverhead / totalQty : 0;
+    return { totalQty, itemsSum, totalOverhead, completeCost, overheadPerUnit };
+  }, [selectedBatch]);
+
+  // --- CALCULATIONS FOR ENTRY FORM PREVIEW ---
+  const totalQtyNew = items.reduce((sum, i) => sum + (Number.isFinite(i.qty) && i.qty > 0 ? i.qty : 0), 0);
+  const totalItemCostNew = items.reduce((sum, i) => {
+    const qty = Number.isFinite(i.qty) && i.qty > 0 ? i.qty : 0;
+    const price = i.unit_price === '' ? 0 : Number(i.unit_price);
+    return sum + (qty * (Number.isFinite(price) ? price : 0));
+  }, 0);
+  const totalOverheadNew = shippingCost + otherCost;
+  const actualOverheadPerUnit = totalQtyNew > 0 ? (totalOverheadNew / totalQtyNew) : 0;
+  const totalBatchCostNew = totalItemCostNew + totalOverheadNew;
 
   return (
-    <div className="space-y-6" id="purchase-view-container">
-      {/* Title Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
+    <div className="space-y-5" id="purchase-view-container">
+      {/* Page Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-bark/10">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="purchase-view-title">
+          <h1 className="text-2xl font-bold text-ink tracking-tight" id="purchase-view-title">
             {isAdding ? 'รับสินค้าเข้าคลัง' : 'รับเข้าสินค้า'}
           </h1>
-          <p className="text-slate-500 text-sm">บันทึกรับสินค้าและดูประวัติการรับเข้า</p>
+          <p className="text-sm text-muted mt-0.5">
+            {isAdding
+              ? 'กรอกรายละเอียดล็อตและต้นทุนเพื่อคำนวณ WAC อัตโนมัติ'
+              : 'บันทึกรับสินค้าและตรวจสอบประวัติล็อตเข้าคลัง'}
+          </p>
         </div>
-        <div className="mt-2 md:mt-0">
+        <div className="shrink-0">
           {!isAdding ? (
             <button
+              type="button"
               onClick={() => void handleStartAdding()}
               disabled={openingForm || loadingProducts}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold min-h-11 px-4 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full sm:w-auto bg-copper hover:bg-caramel disabled:opacity-60 text-white text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors shadow-xs"
               id="start-purchase-btn"
             >
-              <Plus className="w-4.5 h-4.5" />
-              {openingForm || loadingProducts
-                ? 'กำลังเตรียมข้อมูลสินค้า...'
-                : needsCatalogSetup
-                  ? 'ไปเพิ่มสินค้า/สีก่อน'
-                  : 'รับสินค้าเข้าคลัง'}
+              <Plus className="size-4.5 shrink-0" aria-hidden="true" />
+              <span>
+                {openingForm || loadingProducts
+                  ? 'กำลังเตรียมข้อมูลสินค้า...'
+                  : needsCatalogSetup
+                    ? 'ไปเพิ่มสินค้า/สีก่อน'
+                    : 'รับสินค้าเข้าคลัง'}
+              </span>
             </button>
           ) : (
             <button
+              type="button"
               onClick={() => { setIsAdding(false); setSaveError(''); }}
               disabled={savingBatch}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold min-h-11 px-4 rounded-xl transition-colors cursor-pointer"
+              className="w-full sm:w-auto bg-panel hover:bg-sand/40 disabled:opacity-50 text-bark border border-bark/12 text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-colors"
             >
-              กลับไปดูประวัติรับเข้า
+              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+              <span>กลับไปดูประวัติรับเข้า</span>
             </button>
           )}
         </div>
@@ -320,16 +374,19 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
       {isAdding ? (
         // ================== STATE: ADD BATCH FORM ==================
-        <form onSubmit={handleSaveBatch} className="space-y-6 animate-fade-in" id="purchase-form">
-          <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
+        <form onSubmit={handleSaveBatch} className="space-y-5" id="purchase-form">
+          <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Left column: Batch General details */}
-            <div className="min-w-0 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
-              <h3 className="font-bold text-slate-700 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-emerald-700" /> ข้อมูลทั่วไปของล็อตสินค้า
-              </h3>
+            <div className="min-w-0 bg-paper p-5 rounded-2xl border border-bark/10 shadow-2xs space-y-4 lg:col-span-1">
+              <h2 className="font-bold text-ink text-sm pb-3 border-b border-bark/10 flex items-center gap-2">
+                <Calendar className="size-4 text-copper shrink-0" aria-hidden="true" />
+                <span>ข้อมูลทั่วไปของล็อตสินค้า</span>
+              </h2>
 
               <div>
-                <label htmlFor="purchase-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันที่รับเข้า</label>
+                <label htmlFor="purchase-date" className="block text-xs font-semibold text-muted mb-1.5">
+                  วันที่รับเข้า
+                </label>
                 <div className="erp-date-field">
                   <input
                     id="purchase-date"
@@ -337,194 +394,257 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                     required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="text-xs p-2.5 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                    className="min-h-11 text-sm px-3 py-2 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                <div>
+                  <label htmlFor="purchase-shipping" className="block text-xs font-semibold text-muted mb-1.5">
+                    ค่าขนส่ง (บาท)
+                  </label>
+                  <input
+                    id="purchase-shipping"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={optionalNumberInputValue(shippingCost)}
+                    onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
+                    placeholder="0"
+                    className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink font-semibold tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="purchase-overhead" className="block text-xs font-semibold text-muted mb-1.5">
+                    ค่าใช้จ่ายอื่น (บาท)
+                  </label>
+                  <input
+                    id="purchase-overhead"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={optionalNumberInputValue(otherCost)}
+                    onChange={(e) => setOtherCost(Math.max(0, parseFloat(e.target.value) || 0))}
+                    placeholder="0"
+                    className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink font-semibold tabular-nums"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="purchase-shipping" className="block text-sm font-semibold text-slate-600 mb-1.5">ค่าขนส่ง (บาท)</label>
-                <input
-                  id="purchase-shipping"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={optionalNumberInputValue(shippingCost)}
-                  onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="0"
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800 font-mono font-semibold"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="purchase-overhead" className="block text-sm font-semibold text-slate-600 mb-1.5">ค่าใช้จ่ายอื่น (บาท)</label>
-                <input
-                  id="purchase-overhead"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={optionalNumberInputValue(otherCost)}
-                  onChange={(e) => setOtherCost(Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="0"
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800 font-mono font-semibold"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="purchase-note" className="block text-sm font-semibold text-slate-600 mb-1.5">หมายเหตุ</label>
+                <label htmlFor="purchase-note" className="block text-xs font-semibold text-muted mb-1.5">
+                  หมายเหตุ
+                </label>
                 <textarea
                   id="purchase-note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="เช่น สั่งโดยตรง ดำเนินการผ่านชิปปิ้งเจ้าประจำ"
                   rows={3}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
-                ></textarea>
+                  className="w-full text-sm p-3 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink placeholder:text-muted/60"
+                />
               </div>
 
-              {/* Live Overhead Indicator */}
-              <div className="bg-slate-50 p-4 rounded-xl space-y-2 border border-slate-100 text-xs text-slate-500">
-                <div className="flex justify-between">
+              {/* Live Overhead Breakdown Box */}
+              <div className="bg-panel/70 p-4 rounded-xl space-y-2 border border-bark/10 text-xs text-muted">
+                <div className="flex items-center justify-between gap-2">
                   <span>จำนวนที่รับเข้า</span>
-                  <span className="font-bold text-slate-700 font-mono">{totalQty_ใหม่} ตัว</span>
+                  <span className="font-bold text-ink tabular-nums">
+                    {totalQtyNew.toLocaleString('th-TH')} ชิ้น
+                  </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>ค่าใช้จ่ายต่อชิ้น</span>
-                  <span className="font-bold text-emerald-700 font-mono">฿{actualOverheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span>ค่าขนส่ง + ค่าใช้จ่ายอื่น</span>
+                  <span className="font-bold text-ink tabular-nums">
+                    ฿{totalOverheadNew.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-bark/10">
+                  <span className="font-semibold text-bark">ค่าใช้จ่ายเฉลี่ย/ชิ้น</span>
+                  <span className="font-bold text-copper tabular-nums text-sm">
+                    ฿{actualOverheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Right column: Items selection & live profit preview */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs lg:col-span-2 flex flex-col justify-between">
+            {/* Right column: Items selection & live cost/WAC preview */}
+            <div className="bg-paper p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col justify-between gap-5">
               <div className="space-y-4">
-                <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
-                    <Truck className="w-4.5 h-4.5 text-emerald-700" />
-                    สินค้าและต้นทุน
-                  </h3>
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-bark/10">
+                  <h2 className="font-bold text-ink text-sm flex items-center gap-2">
+                    <Truck className="size-4.5 text-copper shrink-0" aria-hidden="true" />
+                    <span>รายการสินค้าและต้นทุน ({items.length})</span>
+                  </h2>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
-                    className="text-emerald-700 hover:text-emerald-800 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                    className="min-h-11 px-3 rounded-xl text-copper hover:bg-panel font-bold text-xs flex items-center gap-1.5 transition-colors"
                   >
-                    <Plus className="w-3.5 h-3.5" /> เพิ่มสินค้า
+                    <Plus className="size-4 shrink-0" aria-hidden="true" />
+                    <span>เพิ่มสินค้า</span>
                   </button>
                 </div>
 
                 {/* Items rows */}
-                <div className="space-y-3">
-	                  {items.map((item, idx) => {
-	                    const selectedVariant = variantById.get(item.variant_id);
-	                    // Determine cost + overhead
-	                    const cost_ใหม่_ตัว = Number(item.unit_price) + actualOverheadPerUnit;
-	                    const preWac = selectedVariant?.current_wac || 0;
+                <div className="space-y-3.5">
+                  {items.map((item, idx) => {
+                    const selectedVariant = variantById.get(item.variant_id);
+                    const numericUnitPrice = item.unit_price === '' ? 0 : Number(item.unit_price);
+                    const safeQty = Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 0;
+                    const loadedUnitCost = (Number.isFinite(numericUnitPrice) ? numericUnitPrice : 0) + actualOverheadPerUnit;
+                    const preWac = selectedVariant?.current_wac || 0;
 
-	                    // Forecast new WAC
-	                    const qty_เดิม_ตัว = stockQtyByVariantId.get(item.variant_id) || 0;
-	                    const estNewWac = (qty_เดิม_ตัว + item.qty > 0)
-	                      ? (qty_เดิม_ตัว * preWac + item.qty * cost_ใหม่_ตัว) / (qty_เดิม_ตัว + item.qty)
-	                      : cost_ใหม่_ตัว;
+                    // Forecast new WAC
+                    const prevStockQty = stockQtyByVariantId.get(item.variant_id) || 0;
+                    const estNewWac = (prevStockQty + safeQty > 0)
+                      ? (prevStockQty * preWac + safeQty * loadedUnitCost) / (prevStockQty + safeQty)
+                      : loadedUnitCost;
 
-	                    // Resolve hierarchy
-	                    const currentModel = selectedVariant ? modelById.get(selectedVariant.model_id) : null;
-	                    const currentBrand = currentModel ? brandById.get(currentModel.brand_id) : null;
+                    // Resolve hierarchy
+                    const currentModel = selectedVariant ? modelById.get(selectedVariant.model_id) : null;
+                    const currentBrand = currentModel ? brandById.get(currentModel.brand_id) : null;
 
                     const currentImage = selectedVariant?.image || currentModel?.image || '';
                     const isDuplicateVariant = Boolean(item.variant_id) && (variantRowCounts.get(item.variant_id) || 0) > 1;
 
                     return (
-                      <div key={idx} className={`p-3 md:p-3.5 border rounded-xl space-y-3 relative group ${isDuplicateVariant ? 'bg-amber-50/40 border-amber-300' : 'bg-slate-50/50 border-slate-100'}`}>
+                      <div
+                        key={idx}
+                        className={`p-3.5 md:p-4 border rounded-2xl space-y-3 transition-colors ${
+                          isDuplicateVariant
+                            ? 'bg-amber-50/75 border-amber-400/80'
+                            : 'bg-cream/80 border-bark/10'
+                        }`}
+                      >
                         {isDuplicateVariant && (
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                            <AlertTriangle className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                          <div className="flex items-start gap-2 text-xs font-medium text-amber-900 bg-amber-100/80 border border-amber-300/80 rounded-xl px-3 py-2">
+                            <AlertTriangle className="size-4 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
                             <span>เลือกสีนี้ซ้ำหลายแถว — แนะนำให้รวมจำนวนไว้ในแถวเดียวเพื่อให้พรีวิว WAC ตรงที่สุด</span>
                           </div>
                         )}
-                        <div className="flex flex-col md:flex-row md:items-end gap-3.5">
-                          {/* Image Thumbnail Selection Preview */}
-                          <div className="shrink-0 flex items-center justify-center" id={`purchase-row-image-container-${idx}`}>
-                            {currentImage ? (
-                              <img
-                                src={currentImage}
-                                className="w-14 h-14 md:w-16 md:h-16 rounded-xl object-cover border border-slate-200 cursor-zoom-in hover:scale-105 active:scale-95 transition-all duration-150 shadow-xs"
-                                referrerPolicy="no-referrer"
-                                title="คลิกเพื่อขยายดูรูปภาพ"
-                                onClick={() => {
-                                  setPreviewImage(currentImage);
-                                  setPreviewTitle(`${currentBrand?.name || 'เก้าอี้'} ${currentModel.name}`);
-                                }}
-                              />
-                            ) : (
-                              <div className="w-14 h-14 md:w-16 md:h-16 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-400">
-                                <ImageIcon className="w-5 h-5 mb-0.5 text-slate-300" />
-                                <span className="text-[9px] font-sans font-bold">ไม่มีรูป</span>
-                              </div>
-                            )}
-                          </div>
 
-                          <div className="grow min-w-0 grid grid-cols-2 gap-3 md:grid-cols-12 md:items-end">
-                            <div className="col-span-2 min-w-0 md:col-span-12">
-                              <ProductPicker options={productOptions} value={item.variant_id}
-                                onChange={id => handleUpdateItemRow(idx, 'variant_id', id)} />
+                        <div className="space-y-3">
+                          <div className="flex items-start gap-3">
+                            {/* Image Thumbnail Selection Preview */}
+                            <div className="shrink-0" id={`purchase-row-image-container-${idx}`}>
+                              {currentImage ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPreviewImage(currentImage);
+                                    setPreviewTitle(`${currentBrand?.name || 'สินค้า'} ${currentModel?.name || ''}`.trim());
+                                  }}
+                                  aria-label={`ขยายรูปภาพรายการที่ ${idx + 1}`}
+                                  className="block size-14 sm:size-16 rounded-xl overflow-hidden border border-bark/15 bg-paper shadow-2xs cursor-zoom-in hover:border-copper transition-colors shrink-0"
+                                >
+                                  <img
+                                    src={currentImage}
+                                    alt={currentModel?.name || 'รูปภาพสินค้า'}
+                                    className="size-full object-cover"
+                                    referrerPolicy="no-referrer"
+                                  />
+                                </button>
+                              ) : (
+                                <div className="size-14 sm:size-16 rounded-xl bg-panel/70 border border-bark/10 flex flex-col items-center justify-center text-tan shrink-0">
+                                  <ImageIcon className="size-5" aria-hidden="true" />
+                                </div>
+                              )}
                             </div>
 
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <span className="block text-xs font-semibold text-muted">
+                                รายการที่ {idx + 1}
+                              </span>
+                              <ProductPicker
+                                options={productOptions}
+                                value={item.variant_id}
+                                onChange={(id) => handleUpdateItemRow(idx, 'variant_id', id)}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
                             {/* Order Quantity */}
-                            <div className="md:col-span-5">
-                              <label className="block text-xs font-semibold text-slate-600 mb-1">จำนวน</label>
+                            <div className="sm:col-span-5">
+                              <label className="block text-xs font-semibold text-muted mb-1">
+                                จำนวน (ชิ้น)
+                              </label>
                               <input
                                 type="number"
                                 min="1"
+                                inputMode="numeric"
                                 aria-label={'จำนวน รายการที่ ' + (idx + 1)}
                                 value={optionalNumberInputValue(item.qty)}
                                 onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
-                                className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-left md:text-center focus:border-emerald-700"
+                                className="w-full min-h-11 text-sm px-3 py-2 bg-paper border border-bark/15 rounded-xl text-ink font-semibold tabular-nums text-left sm:text-center focus:border-copper"
                                 required
                               />
                             </div>
 
                             {/* Factory price */}
-                            <div className="md:col-span-5">
-                              <label className="block text-xs font-semibold text-slate-600 mb-1">ทุนต่อชิ้น (บาท)</label>
+                            <div className="sm:col-span-5">
+                              <label className="block text-xs font-semibold text-muted mb-1">
+                                ทุนต่อชิ้น (บาท)
+                              </label>
                               <input
                                 type="number"
                                 min="0"
                                 step="0.01"
+                                inputMode="decimal"
                                 aria-label={'ทุนต่อชิ้น รายการที่ ' + (idx + 1)}
                                 value={item.unit_price}
                                 onChange={(e) => handleUpdateItemRow(idx, 'unit_price', e.target.value === '' ? '' : Number(e.target.value))}
-                                className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-right focus:border-emerald-700"
+                                placeholder="0.00"
+                                className="w-full min-h-11 text-sm px-3 py-2 bg-paper border border-bark/15 rounded-xl text-ink font-semibold tabular-nums text-right focus:border-copper"
                                 required
                               />
                             </div>
 
                             {/* Delete row */}
-                            <div className="col-span-2 flex justify-end md:col-span-2">
+                            <div className="col-span-2 sm:col-span-2 flex justify-end">
                               <button
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
                                 disabled={items.length === 1}
-                                className="w-full md:w-auto p-2.5 md:p-2 text-slate-500 hover:text-rose-500 hover:bg-rose-50 border border-slate-200 md:border-none rounded-lg transition-colors cursor-pointer disabled:opacity-30 flex items-center justify-center gap-1.5 text-xs font-semibold"
+                                aria-label={`ลบสินค้าแถวที่ ${idx + 1}`}
                                 title="ลบแถวสินค้า"
+                                className="w-full sm:w-11 min-h-11 px-3 sm:px-0 text-muted hover:text-clay hover:bg-clay/10 border border-bark/12 sm:border-transparent rounded-xl transition-colors disabled:opacity-30 flex items-center justify-center gap-1.5 text-xs font-semibold"
                               >
-                                <Trash2 className="w-4 h-4" />
-                                <span className="md:hidden text-rose-500">ลบสินค้าชิ้นนี้</span>
+                                <Trash2 className="size-4 shrink-0" aria-hidden="true" />
+                                <span className="sm:hidden text-clay">ลบสินค้าแถวนี้</span>
                               </button>
                             </div>
                           </div>
                         </div>
 
                         {/* Cost & WAC preview strip */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-slate-200 pt-2 text-[11px] text-slate-500">
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-dashed border-bark/15 pt-2.5 text-xs text-muted">
                           <div>
-                            ต้นทุนต่อชิ้นรวมค่าใช้จ่าย: <strong className="text-slate-800 font-mono">฿{cost_ใหม่_ตัว.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                            ต้นทุนรวมค่าส่ง/ชิ้น:{' '}
+                            <strong className="text-ink tabular-nums">
+                              ฿{loadedUnitCost.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </strong>
                           </div>
-                          <div>
-                            สต็อกเดิมที่มี: <span className="font-semibold text-slate-600">{qty_เดิม_ตัว} ตัว</span>
-                            <span className="text-slate-300 mx-1.5">|</span>
-                            WAC เดิม: <span className="font-semibold font-mono text-slate-600">฿{preWac.toLocaleString()}</span>
-                            <span className="text-slate-300 mx-1.5">➔</span>
-                            ต้นทุนเฉลี่ยใหม่โดยประมาณ: <strong className="text-emerald-700 font-mono text-xs">฿{estNewWac.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                            <span>
+                              สต็อกเดิม <strong className="text-ink">{prevStockQty.toLocaleString('th-TH')}</strong> ชิ้น
+                            </span>
+                            <span className="text-tan" aria-hidden="true">·</span>
+                            <span>
+                              WAC เดิม <strong className="text-ink">฿{preWac.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</strong>
+                            </span>
+                            <span className="text-tan" aria-hidden="true">→</span>
+                            <span>
+                              ใหม่ประมาณ{' '}
+                              <strong className="text-copper">
+                                ฿{estNewWac.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </strong>
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -535,60 +655,94 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 <button
                   type="button"
                   onClick={handleAddItemRow}
-                  className="w-full min-h-11 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/40 text-emerald-800 hover:bg-emerald-50 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full min-h-11 rounded-xl border border-dashed border-copper/45 bg-panel/45 hover:bg-panel text-bark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
                 >
-                  <Plus className="w-4 h-4" /> เพิ่มสินค้าอีกรายการ
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <span>เพิ่มสินค้าอีกรายการ</span>
                 </button>
               </div>
 
-              {/* Footer pricing lock */}
-              <div className="pt-6 border-t border-slate-100 mt-6 space-y-4">
-                <div className="flex justify-between items-center bg-emerald-50/45 p-4 rounded-xl border border-emerald-100/70">
-                  <div>
-                    <h4 className="text-xs font-semibold text-slate-500">ค่าสินค้า</h4>
-                    <span className="font-bold font-mono text-slate-800 text-sm">฿{totalItemCost_ใหม่.toLocaleString()}</span>
-                  </div>
-                  <div className="text-center font-bold text-slate-300 text-lg">+</div>
-                  <div>
-                    <h4 className="text-xs font-semibold text-slate-500">ค่าใช้จ่ายเพิ่ม</h4>
-                    <span className="font-bold font-mono text-slate-800 text-sm">฿{totalOverhead_ใหม่.toLocaleString()}</span>
-                  </div>
-                  <div className="text-center font-bold text-slate-300 text-lg">=</div>
-                  <div className="text-right">
-                    <h4 className="text-xs text-emerald-800 font-bold subpixel-antialiased">ต้นทุนรวม</h4>
-                    <span className="font-extrabold font-mono text-emerald-800 text-base md:text-xl">
-                      ฿{(totalItemCost_ใหม่ + totalOverhead_ใหม่).toLocaleString()}
-                    </span>
-                  </div>
+              {/* Cost breakdown strip inside form */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-panel/60 p-3.5 sm:p-4 rounded-xl border border-bark/10">
+                <div>
+                  <span className="block text-xs text-muted">ค่าสินค้า</span>
+                  <span className="font-bold text-ink text-sm sm:text-base tabular-nums">
+                    ฿{totalItemCostNew.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                  </span>
                 </div>
-
-                {saveError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{saveError}</p>}
-                <div className="flex justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAdding(false)}
-                    className="px-5 py-2.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 rounded-xl"
-                  >
-                    ยกเลิกกลับ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingBatch}
-                    className="min-h-11 px-5 text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1"
-                  >
-                    <Check className="w-4.5 h-4.5" /> {savingBatch ? 'กำลังบันทึก...' : 'บันทึกรับเข้า'}
-                  </button>
+                <div>
+                  <span className="block text-xs text-muted">ค่าใช้จ่ายเพิ่ม</span>
+                  <span className="font-bold text-ink text-sm sm:text-base tabular-nums">
+                    ฿{totalOverheadNew.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="block text-xs font-semibold text-copper">ต้นทุนรวม</span>
+                  <span className="font-extrabold text-bark text-sm sm:text-base tabular-nums">
+                    ฿{totalBatchCostNew.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
                 </div>
               </div>
             </div>
           </fieldset>
+
+          {/* Sticky Bottom Summary + Save Bar */}
+          <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-20 bg-bark text-paper rounded-2xl shadow-xl border border-bark2 p-3.5 sm:p-4 space-y-3">
+            {saveError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-clay/60 bg-clay/25 px-3 py-2 text-xs font-medium text-paper"
+              >
+                <AlertTriangle className="size-4 shrink-0 text-dune mt-0.5" aria-hidden="true" />
+                <span>{saveError}</span>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-sand tabular-nums">
+                  <span className="font-semibold text-paper">
+                    รวม {totalQtyNew.toLocaleString('th-TH')} ชิ้น
+                  </span>
+                  <span className="text-dune" aria-hidden="true">·</span>
+                  <span>
+                    ค่าใช้จ่าย/ชิ้น ฿{actualOverheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="text-sm sm:text-base font-bold text-paper tabular-nums">
+                  ต้นทุนรวม ฿{totalBatchCostNew.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => { setIsAdding(false); setSaveError(''); }}
+                  disabled={savingBatch}
+                  className="min-h-11 px-4 rounded-xl bg-bark2 hover:bg-white/15 disabled:opacity-50 text-sand text-sm font-semibold transition-colors"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBatch}
+                  className="flex-1 sm:flex-initial min-h-11 px-5 rounded-xl bg-copper hover:bg-caramel disabled:opacity-50 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Check className="size-4.5 shrink-0" aria-hidden="true" />
+                  <span>{savingBatch ? 'กำลังบันทึก...' : 'บันทึกรับเข้า'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </form>
       ) : needsCatalogSetup ? (
-        <div className="bg-white border border-slate-100 rounded-2xl p-8 md:p-10 text-center space-y-4 animate-fade-in">
-          <Package className="w-10 h-10 text-slate-300 mx-auto" />
-          <div>
-            <h3 className="font-extrabold text-slate-800 text-sm">ยังไม่มีสินค้าให้รับเข้าคลัง</h3>
-            <p className="text-xs text-slate-500 mt-1">
+        <div className="bg-paper border border-bark/10 rounded-2xl p-8 md:p-10 text-center space-y-4 shadow-2xs">
+          <div className="mx-auto size-14 rounded-2xl bg-panel text-copper flex items-center justify-center">
+            <Package className="size-7" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-bold text-ink text-base">ยังไม่มีสินค้าให้รับเข้าคลัง</h2>
+            <p className="text-sm text-muted max-w-md mx-auto">
               {setupProgress.currentStep?.id === 'brand'
                 ? 'เริ่มจากสร้างแบรนด์ แล้วเพิ่มรุ่นและสี/SKU ก่อนบันทึกรับเข้า'
                 : setupProgress.currentStep?.id === 'model'
@@ -599,309 +753,347 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('products')}
-            className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 bg-copper hover:bg-caramel text-white text-sm font-semibold min-h-11 px-5 rounded-xl transition-colors"
           >
-            <Plus className="w-4 h-4" />
-            ไปตั้งค่าสินค้า
+            <Plus className="size-4" aria-hidden="true" />
+            <span>ไปตั้งค่าสินค้า</span>
           </button>
         </div>
       ) : (
         // ================== STATE: BATCH HISTORY ==================
-        <div className="space-y-4 animate-fade-in" id="purchase-history">
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="space-y-4" id="purchase-history">
+          {/* Search Bar Card */}
+          <div className="bg-paper p-4 rounded-2xl border border-bark/10 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-800 text-sm">ประวัติรับเข้า</h3>
-              <p className="text-xs text-slate-500">ค้นหาตามรหัสล็อต วันที่ หมายเหตุ หรือชื่อสินค้า</p>
+              <h2 className="font-bold text-ink text-sm">ประวัติรับเข้า</h2>
+              <p className="text-xs text-muted mt-0.5">แตะที่ล็อตเพื่อดูต้นทุนแยกและรายการสินค้าทั้งหมด</p>
             </div>
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-xl w-full md:max-w-xs text-xs focus-within:border-emerald-700 focus-within:bg-white transition-colors">
-              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <div className="flex items-center gap-2 bg-cream border border-bark/15 px-3 rounded-xl w-full md:max-w-sm focus-within:border-copper focus-within:bg-paper transition-colors">
+              <Search className="size-4 text-tan shrink-0" aria-hidden="true" />
               <input
                 type="text"
                 aria-label="ค้นหาประวัติรับเข้า"
                 placeholder="ค้นหาล็อต วันที่ หมายเหตุ หรือสินค้า"
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                className="min-h-9 bg-transparent outline-hidden w-full text-slate-700 text-xs"
+                className="min-h-11 bg-transparent outline-hidden w-full text-ink placeholder:text-muted/70 text-sm"
               />
               {historySearch && (
                 <button
                   type="button"
                   onClick={() => setHistorySearch('')}
                   aria-label="ล้างคำค้นหา"
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                  className="grid size-11 -mr-1.5 shrink-0 place-items-center rounded-xl text-muted hover:bg-panel hover:text-ink transition-colors"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="size-4" aria-hidden="true" />
                 </button>
               )}
             </div>
           </div>
 
-	          <div className="space-y-3">
-	            {filteredBatches.length > 0 ? (
-              filteredBatches.map(batch => {
+          {/* 1-Glance History Cards */}
+          <div className="space-y-3">
+            {filteredBatches.length > 0 ? (
+              filteredBatches.map((batch) => {
                 const totalBatchQty = batch.items.reduce((sum, i) => sum + i.qty, 0);
                 const itemsSum = batch.items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
                 const completeCost = itemsSum + batch.shipping_cost + batch.other_cost;
-                const isExpanded = expandedBatchId === batch.id;
+                const firstItem = batch.items[0] ? resolveBatchItemDisplay(batch.items[0]) : null;
+                const extraItemsCount = Math.max(0, batch.items.length - 1);
 
                 return (
-                  <div
+                  <button
                     key={batch.id}
-                    className="bg-white border border-slate-100 rounded-2xl shadow-xs overflow-hidden transition-all duration-200"
+                    type="button"
+                    onClick={() => setSelectedBatchId(batch.id)}
+                    className="w-full text-left bg-paper hover:bg-cream/70 active:bg-panel/40 border border-bark/10 hover:border-copper/35 rounded-2xl p-4 shadow-2xs transition-colors flex items-center justify-between gap-3"
                   >
-                    {/* Header bar click expands details */}
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() => setExpandedBatchId(isExpanded ? null : batch.id)}
-                      className="w-full p-4 flex items-center justify-between hover:bg-slate-50/70 cursor-pointer text-xs text-left transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="p-2 bg-slate-100 text-slate-600 rounded-lg font-mono font-bold shrink-0">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      {/* Leading Thumbnail or Warm PB Badge */}
+                      {firstItem?.image ? (
+                        <img
+                          src={firstItem.image}
+                          alt={firstItem.modelName}
+                          className="size-12 rounded-xl object-cover border border-bark/12 shrink-0 bg-panel"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="size-12 rounded-xl bg-panel border border-bark/10 text-bark font-mono font-bold text-xs flex items-center justify-center shrink-0">
                           PB
                         </div>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-700 text-sm flex items-center gap-2 flex-wrap">
-                            <span>ล็อต #{batch.id.slice(0, 5)}</span>
-                            {batch.note && (
-                              <span className="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-normal font-sans truncate max-w-xs">
-                                {batch.note}
-                              </span>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        {/* Top metadata: batch code + date */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-bold text-ink text-sm tabular-nums">
+                            ล็อต #{batch.id.slice(0, 5)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums">
+                            <Calendar className="size-3.5 text-tan shrink-0" aria-hidden="true" />
+                            {batch.date}
+                          </span>
+                        </div>
+
+                        {/* Item preview summary */}
+                        {firstItem && (
+                          <p className="text-xs text-ink/85 truncate">
+                            <span className="font-semibold">{firstItem.modelName}</span>
+                            <span className="text-muted"> · {firstItem.variantColor}</span>
+                            {extraItemsCount > 0 && (
+                              <span className="text-copper font-semibold"> +{extraItemsCount} รายการ</span>
                             )}
-                          </div>
-                          <div className="text-[11px] text-slate-500 font-mono mt-1 flex items-center gap-3 flex-wrap">
-                            <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {batch.date}</span>
-                            <span>•</span>
-                            <span>รับเข้ารวม <strong className="text-slate-700">{totalBatchQty} ชิ้น</strong></span>
-                          </div>
+                          </p>
+                        )}
+
+                        {/* Pills: qty badge + optional note pill */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-panel text-bark text-xs font-semibold tabular-nums">
+                            รวม {totalBatchQty.toLocaleString('th-TH')} ชิ้น
+                          </span>
+                          {batch.note && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-cream border border-bark/10 text-muted text-xs truncate max-w-[13rem] sm:max-w-xs">
+                              {batch.note}
+                            </span>
+                          )}
                         </div>
                       </div>
+                    </div>
 
-                      <div className="flex items-center gap-4 shrink-0">
-                        <div className="text-right">
-                          <p className="text-[11px] text-slate-500">ต้นทุนรวมล็อต</p>
-                          <p className="font-bold text-slate-800 text-sm tabular-nums">฿{completeCost.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</p>
-                        </div>
-                        {isExpanded ? <ChevronDown className="w-5 h-5 text-slate-400" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
+                    {/* Right side: Total batch cost + chevron */}
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0 pl-1">
+                      <div className="text-right">
+                        <span className="block text-xs text-muted">ต้นทุนรวม</span>
+                        <span className="font-bold text-ink text-sm sm:text-base tabular-nums">
+                          {formatHistoryMoney(completeCost, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
                       </div>
-                    </button>
-
-                    {/* Expand item rows details */}
-                    {isExpanded && (
-                      <div className="bg-slate-50/80 p-3.5 md:p-5 border-t border-slate-100 text-xs space-y-4">
-                        {/* Costs Summary Grid */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-3">
-                          <div className="p-2.5 bg-white border border-slate-100/80 rounded-xl shadow-2xs">
-                            <span className="block text-[11px] text-slate-500 font-semibold mb-0.5">ค่าสินค้ารวม</span>
-                            <span className="font-extrabold font-mono text-slate-800 text-xs">฿{itemsSum.toLocaleString()}</span>
-                          </div>
-                          <div className="p-2.5 bg-white border border-slate-100/80 rounded-xl shadow-2xs">
-                            <span className="block text-[11px] text-slate-500 font-semibold mb-0.5">ค่าขนส่งนำเข้า</span>
-                            <span className="font-extrabold font-mono text-slate-800 text-xs">฿{batch.shipping_cost.toLocaleString()}</span>
-                          </div>
-                          <div className="p-2.5 bg-white border border-slate-100/80 rounded-xl shadow-2xs">
-                            <span className="block text-[11px] text-slate-500 font-semibold mb-0.5">ค่าใช้จ่ายอื่น</span>
-                            <span className="font-extrabold font-mono text-slate-800 text-xs">฿{batch.other_cost.toLocaleString()}</span>
-                          </div>
-                          <div className="p-2.5 bg-emerald-50/60 border border-emerald-100/35 rounded-xl">
-                            <span className="block text-[11px] text-emerald-800 font-semibold mb-0.5">ค่าใช้จ่ายเฉลี่ย/ชิ้น</span>
-                            <strong className="text-emerald-800 font-mono text-xs">
-                              ฿{((batch.shipping_cost + batch.other_cost) / totalBatchQty).toLocaleString('th-TH', { maximumFractionDigits: 1 })}/ชิ้น
-                            </strong>
-                          </div>
-                        </div>
-
-                        {/* List items received */}
-                        <div className="space-y-2">
-                          <h4 className="font-extrabold text-slate-700 text-xs flex items-center gap-1.5">
-                            <span className="w-1.5 h-3 bg-emerald-600 rounded-sm" />
-                            รายการสินค้าในล็อตนี้
-                          </h4>
-
-                          {/* Desktop View Table */}
-                          <div className="hidden md:block bg-white border border-slate-100 rounded-xl overflow-hidden shadow-2xs">
-                            <table className="w-full text-left text-xs text-slate-600 border-collapse">
-                              <thead>
-                                <tr className="bg-slate-50/50 text-slate-400 border-b border-slate-100 font-semibold text-[10px]">
-                                  <th className="py-2 px-3">ชื่อสินค้าย่อย (สี)</th>
-                                  <th className="py-2 px-3 text-center">จำนวนนำเข้า</th>
-                                  <th className="py-2 px-3 text-right">ราคาโรงงาน/ตัว</th>
-                                  <th className="py-2 px-3 text-right font-bold text-emerald-800">ต้นทุนสะสมรวมค่าส่ง</th>
-                                </tr>
-                              </thead>
-	                              <tbody>
-	                                {batch.items.map((item, idx) => {
-	                                  const variant = variantById.get(item.variant_id);
-	                                  const model = variant ? modelById.get(variant.model_id) : null;
-	                                  const brand = model ? brandById.get(model.brand_id) : null;
-	                                  const itemImage = variant?.image || model?.image || '';
-                                  const displayBrandName = brand?.name || item.brand_name_snapshot || 'อิสระ';
-                                  const displayModelName = model?.name || item.model_name_snapshot || 'สินค้าเดิม';
-                                  const displayVariantColor = variant?.color || item.variant_color_snapshot || 'ไม่ทราบสี';
-
-                                  const overheadCalculated = (batch.shipping_cost + batch.other_cost) / totalBatchQty;
-                                  const cost_loaded = item.unit_price + overheadCalculated;
-
-                                  return (
-                                    <tr key={idx} className="border-b last:border-none border-slate-100 hover:bg-slate-50/20">
-                                      <td className="py-2.5 px-3 flex items-center gap-2.5">
-                                        {itemImage ? (
-                                          <img
-                                            src={itemImage}
-                                            className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0 cursor-zoom-in hover:scale-110 active:scale-95 transition-transform"
-                                            referrerPolicy="no-referrer"
-                                            title="คลิกเพื่อขยายดูรูปภาพ"
-                                            onClick={() => {
-                                              setPreviewImage(itemImage);
-                                              setPreviewTitle(`${displayBrandName} ${displayModelName}`);
-                                            }}
-                                          />
-                                        ) : (
-                                          <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                                            <ImageIcon className="w-3.5 h-3.5 text-slate-300" />
-                                          </div>
-                                        )}
-                                        <div className="min-w-0">
-                                          <span className="text-slate-400 text-[10px] font-mono mr-1.5 uppercase bg-slate-100 px-1 rounded">{displayBrandName}</span>
-                                          <strong>{displayModelName}</strong> - <span>{displayVariantColor}</span>
-                                        </div>
-                                      </td>
-                                      <td className="py-2.5 px-3 text-center font-mono font-semibold text-slate-800">
-                                        {item.qty} ตัว
-                                      </td>
-                                      <td className="py-2.5 px-3 text-right font-mono text-slate-500">
-                                        ฿{item.unit_price.toLocaleString()}
-                                      </td>
-                                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-700 bg-slate-50/10">
-                                        ฿{cost_loaded.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-
-                          {/* Mobile View Card List */}
-                          <div className="block md:hidden space-y-2">
-	                            {batch.items.map((item, idx) => {
-	                              const variant = variantById.get(item.variant_id);
-	                              const model = variant ? modelById.get(variant.model_id) : null;
-	                              const brand = model ? brandById.get(model.brand_id) : null;
-	                              const itemImage = variant?.image || model?.image || '';
-                              const displayBrandName = brand?.name || item.brand_name_snapshot || 'อิสระ';
-                              const displayModelName = model?.name || item.model_name_snapshot || 'สินค้าเดิม';
-                              const displayVariantColor = variant?.color || item.variant_color_snapshot || 'ไม่ทราบสี';
-
-                              const overheadCalculated = (batch.shipping_cost + batch.other_cost) / totalBatchQty;
-                              const cost_loaded = item.unit_price + overheadCalculated;
-
-                              return (
-                                <div
-                                  key={idx}
-                                  className="bg-white p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3 shadow-2xs"
-                                  id={`batch-item-mobile-${idx}`}
-                                >
-                                  <div className="flex items-center gap-2.5 min-w-0">
-                                    {itemImage ? (
-                                      <img
-                                        src={itemImage}
-                                        className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 cursor-zoom-in active:scale-95"
-                                        referrerPolicy="no-referrer"
-                                        title="คลิกเพื่อขยายดูรูปภาพ"
-                                        onClick={() => {
-                                          setPreviewImage(itemImage);
-                                          setPreviewTitle(`${displayBrandName} ${displayModelName}`);
-                                        }}
-                                      />
-                                    ) : (
-                                      <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
-                                        <ImageIcon className="w-4 h-4 text-slate-300" />
-                                      </div>
-                                    )}
-                                    <div className="min-w-0 space-y-0.5">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-[9px] font-mono font-semibold uppercase bg-slate-100 text-slate-600 px-1 rounded">{displayBrandName}</span>
-                                        <strong className="text-slate-800 text-[11px] truncate">{displayModelName}</strong>
-                                      </div>
-                                      <div className="text-[10px] text-slate-500">
-                                        สี: <span className="font-semibold text-slate-700">{displayVariantColor}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="text-right shrink-0 space-y-0.5">
-                                    <div className="text-[10px] text-slate-400">
-                                      จำนวน <span className="font-bold text-slate-800 font-mono text-[11px]">{item.qty}</span> ตัว
-                                    </div>
-                                    <div className="text-[9px] text-slate-400">
-                                      ราคา: <span className="font-mono text-slate-600">฿{item.unit_price.toLocaleString()}</span>
-                                    </div>
-                                    <div className="text-[9px] font-bold text-emerald-800">
-                                      ต้นทุนสุทธิ: <span className="font-mono">฿{cost_loaded.toLocaleString('th-TH', { maximumFractionDigits: 1 })}</span>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                      <ChevronRight className="size-5 text-tan shrink-0" aria-hidden="true" />
+                    </div>
+                  </button>
                 );
               })
             ) : historySearch.trim() ? (
-              <div className="bg-white p-8 text-center border border-slate-200 rounded-2xl space-y-3">
-                <Search className="w-8 h-8 text-slate-300 mx-auto" />
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">ไม่พบล็อตรับเข้าที่ค้นหา</h3>
-                  <p className="text-xs text-slate-500 mt-1">ลองเปลี่ยนคำค้นหา หรือกดโหลดประวัติเพิ่มเติมด้านล่าง</p>
+              <div className="bg-paper p-8 text-center border border-bark/10 rounded-2xl space-y-3 shadow-2xs">
+                <Search className="size-8 text-tan mx-auto" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-ink">ไม่พบล็อตรับเข้าที่ค้นหา</h3>
+                  <p className="text-xs text-muted">ลองเปลี่ยนคำค้นหา หรือกดโหลดประวัติเพิ่มเติมด้านล่าง</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setHistorySearch('')}
-                  className="text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                  className="min-h-11 px-4 rounded-xl bg-panel hover:bg-sand/40 text-bark text-xs font-bold transition-colors"
                 >
                   ล้างคำค้นหา
                 </button>
               </div>
             ) : (
-              <div className="bg-white p-8 md:p-12 text-center border border-slate-200 rounded-2xl space-y-3">
-                <Truck className="w-9 h-9 text-slate-300 mx-auto" />
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">ยังไม่มีประวัติรับเข้า</h3>
-                  <p className="text-xs text-slate-500 mt-1">บันทึกรับสินค้าล็อตแรกเพื่อเพิ่มสต็อกและคำนวณ WAC</p>
+              <div className="bg-paper p-8 md:p-12 text-center border border-bark/10 rounded-2xl space-y-4 shadow-2xs">
+                <div className="mx-auto size-14 rounded-2xl bg-panel text-copper flex items-center justify-center">
+                  <Truck className="size-7" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-ink">ยังไม่มีประวัติรับเข้า</h3>
+                  <p className="text-sm text-muted">บันทึกรับสินค้าล็อตแรกเพื่อเพิ่มสต็อกและคำนวณ WAC</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleStartAdding()}
-                  className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 bg-copper hover:bg-caramel text-white text-sm font-semibold min-h-11 px-5 rounded-xl transition-colors"
                 >
-                  <Plus className="w-4 h-4" />
-                  บันทึกรับสินค้าล็อตแรก
+                  <Plus className="size-4" aria-hidden="true" />
+                  <span>บันทึกรับสินค้าล็อตแรก</span>
                 </button>
-	              </div>
-	            )}
-	          </div>
+              </div>
+            )}
+          </div>
 
-	          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 bg-white border border-slate-100 rounded-2xl p-4">
-	            <span>
-	              แสดง {data.purchaseBatches.length.toLocaleString('th-TH')} จาก {purchaseTotalCount.toLocaleString('th-TH')} ล็อตรับเข้า
-	            </span>
-	            {purchaseHasMore && (
-	              <button
-	                type="button"
-	                onClick={() => loadMorePurchaseBatches()}
-	                disabled={loadingPurchase}
-	                className="self-start sm:self-auto px-4 py-2 rounded-xl bg-slate-900 text-white font-bold disabled:bg-slate-300"
-	              >
-	                {loadingPurchase ? 'กำลังโหลด...' : 'โหลดประวัติรับเข้าเพิ่มเติม'}
-	              </button>
-	            )}
-	          </div>
-	        </div>
-	      )}
+          {/* Pagination Footer */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-muted bg-paper border border-bark/10 rounded-2xl p-4 shadow-2xs">
+            <span className="tabular-nums">
+              แสดง <strong className="text-ink">{data.purchaseBatches.length.toLocaleString('th-TH')}</strong> จาก{' '}
+              <strong className="text-ink">{purchaseTotalCount.toLocaleString('th-TH')}</strong> ล็อตรับเข้า
+            </span>
+            {purchaseHasMore && (
+              <button
+                type="button"
+                onClick={() => void loadMorePurchaseBatches()}
+                disabled={loadingPurchase}
+                className="w-full sm:w-auto min-h-11 px-4 rounded-xl bg-bark hover:bg-bark2 disabled:opacity-50 text-paper text-xs font-bold transition-colors"
+              >
+                {loadingPurchase ? 'กำลังโหลด...' : 'โหลดประวัติรับเข้าเพิ่มเติม'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* --- BATCH DETAIL BOTTOM SHEET --- */}
+      <BottomSheet
+        open={Boolean(selectedBatch)}
+        onClose={() => setSelectedBatchId(null)}
+        title={selectedBatch ? `ล็อต #${selectedBatch.id.slice(0, 5)}` : 'รายละเอียดล็อตรับเข้า'}
+        subtitle={
+          selectedBatch
+            ? `${selectedBatch.date} · รวม ${selectedBatchMetrics.totalQty.toLocaleString('th-TH')} ชิ้น (${selectedBatch.items.length} รายการ)`
+            : undefined
+        }
+        headerExtra={
+          selectedBatch ? (
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-panel text-bark text-xs font-bold tabular-nums">
+              {formatHistoryMoney(selectedBatchMetrics.completeCost, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          ) : undefined
+        }
+        maxWidthClass="max-w-2xl"
+        footer={
+          selectedBatch ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+              <div className="flex items-baseline justify-between sm:block">
+                <span className="text-xs text-muted block">ต้นทุนรวมทั้งล็อต</span>
+                <span className="text-base font-extrabold text-ink tabular-nums">
+                  {formatHistoryMoney(selectedBatchMetrics.completeCost, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBatchId(null)}
+                className="w-full sm:w-auto min-h-11 px-5 rounded-xl bg-bark hover:bg-bark2 text-paper text-sm font-semibold transition-colors"
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedBatch && (
+          <div className="space-y-5">
+            {/* Batch Note */}
+            {selectedBatch.note && (
+              <div className="flex items-start gap-2.5 bg-cream border border-bark/10 rounded-xl p-3.5 text-xs text-ink">
+                <FileText className="size-4 text-copper shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <span className="font-semibold text-muted block mb-0.5">หมายเหตุล็อต</span>
+                  <p className="text-sm text-ink leading-relaxed">{selectedBatch.note}</p>
+                </div>
+              </div>
+            )}
+
+            {/* 4-Metric Cost Breakdown */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3 bg-cream border border-bark/10 rounded-xl">
+                <span className="block text-xs text-muted mb-1">ค่าสินค้า</span>
+                <span className="font-bold text-ink text-sm tabular-nums">
+                  {formatHistoryMoney(selectedBatchMetrics.itemsSum, { maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="p-3 bg-cream border border-bark/10 rounded-xl">
+                <span className="block text-xs text-muted mb-1">ค่าขนส่ง</span>
+                <span className="font-bold text-ink text-sm tabular-nums">
+                  {formatHistoryMoney(selectedBatch.shipping_cost, { maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="p-3 bg-cream border border-bark/10 rounded-xl">
+                <span className="block text-xs text-muted mb-1">ค่าใช้จ่ายอื่น</span>
+                <span className="font-bold text-ink text-sm tabular-nums">
+                  {formatHistoryMoney(selectedBatch.other_cost, { maximumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="p-3 bg-panel border border-copper/25 rounded-xl">
+                <span className="block text-xs font-semibold text-bark mb-1">ค่าใช้จ่ายเฉลี่ย/ชิ้น</span>
+                <span className="font-bold text-copper text-sm tabular-nums">
+                  {hideFinancials
+                    ? MASKED_AMOUNT
+                    : `฿${selectedBatchMetrics.overheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}/ชิ้น`}
+                </span>
+              </div>
+            </div>
+
+            {/* Full Item List */}
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-bold text-bark flex items-center gap-2">
+                <span className="w-1.5 h-3.5 bg-copper rounded-full" aria-hidden="true" />
+                <span>รายการสินค้าในล็อตนี้ ({selectedBatch.items.length} รายการ)</span>
+              </h3>
+
+              <div className="space-y-2.5">
+                {selectedBatch.items.map((item, idx) => {
+                  const display = resolveBatchItemDisplay(item);
+                  const loadedUnitCost = item.unit_price + selectedBatchMetrics.overheadPerUnit;
+
+                  return (
+                    <div
+                      key={`${item.variant_id}-${idx}`}
+                      className="bg-cream/70 border border-bark/10 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {display.image ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewImage(display.image);
+                              setPreviewTitle(`${display.brandName} ${display.modelName}`);
+                            }}
+                            aria-label={`ขยายรูป ${display.brandName} ${display.modelName}`}
+                            className="size-12 rounded-xl overflow-hidden border border-bark/15 bg-paper shrink-0 cursor-zoom-in hover:border-copper transition-colors"
+                          >
+                            <img
+                              src={display.image}
+                              alt={`${display.brandName} ${display.modelName}`}
+                              className="size-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          </button>
+                        ) : (
+                          <div className="size-12 rounded-xl bg-panel border border-bark/10 flex items-center justify-center shrink-0 text-tan">
+                            <ImageIcon className="size-5" aria-hidden="true" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-semibold bg-panel text-muted px-2 py-0.5 rounded-md">
+                              {display.brandName}
+                            </span>
+                            <strong className="text-sm text-ink truncate">
+                              {display.modelName}
+                            </strong>
+                          </div>
+                          <div className="text-xs text-muted">
+                            สี: <span className="font-semibold text-ink">{display.variantColor}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-5 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-bark/10 shrink-0 tabular-nums">
+                        <div className="sm:text-right">
+                          <span className="block text-xs text-muted">จำนวน</span>
+                          <span className="text-sm font-bold text-ink">
+                            {item.qty.toLocaleString('th-TH')} ชิ้น
+                          </span>
+                        </div>
+                        <div className="sm:text-right">
+                          <span className="block text-xs text-muted">ทุน/ชิ้น</span>
+                          <span className="text-sm font-semibold text-muted">
+                            {formatHistoryMoney(item.unit_price, { maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-xs text-muted">ทุนรวมค่าส่ง</span>
+                          <span className="text-sm font-bold text-copper">
+                            {formatHistoryMoney(loadedUnitCost, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </BottomSheet>
 
       {/* --- IMAGE LIGHTBOX MODAL --- */}
       <ImageLightbox

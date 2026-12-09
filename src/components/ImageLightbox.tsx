@@ -33,11 +33,11 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-2xl overflow-visible bg-transparent p-0 text-white backdrop:bg-slate-950/80 backdrop:backdrop-blur-xs"
+      className="erp m-auto w-[calc(100%-2rem)] max-w-2xl overflow-visible bg-transparent p-0 font-sans text-paper backdrop:bg-bark/85 backdrop:backdrop-blur-xs"
     >
       <div className="flex flex-col items-center">
         <div className="mb-3 flex w-full items-center justify-between gap-2 px-1">
-          <span className="truncate rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white shadow-sm">
+          <span className="truncate rounded-full bg-copper px-3.5 py-1.5 text-xs font-bold text-white shadow-sm">
             {title || 'ขยายรูปภาพ'}
           </span>
           <button
@@ -45,13 +45,13 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
             autoFocus
             onClick={onClose}
             aria-label="ปิดหน้าต่างดูรูปภาพ"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-paper/15 text-paper transition-colors hover:bg-paper/25"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex max-h-[75dvh] w-full items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-slate-900/70 shadow-2xl">
+        <div className="flex max-h-[75dvh] w-full items-center justify-center overflow-hidden rounded-3xl border border-sand/20 bg-bark/90 shadow-2xl">
           <img
             src={src}
             alt={title || 'รูปภาพสินค้า'}
@@ -60,7 +60,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
           />
         </div>
 
-        <p className="mt-3 select-none text-xs text-white/60">
+        <p className="mt-3 select-none text-xs text-sand/85">
           กด Esc หรือคลิกพื้นที่ด้านนอกเพื่อปิด
         </p>
       </div>

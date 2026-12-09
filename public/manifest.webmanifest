@@ -4,8 +4,8 @@
   "description": "Buddy Camping ERP inventory and order management system.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#047857",
+  "background_color": "#fbf8f3",
+  "theme_color": "#36240f",
   "icons": [
     {
       "src": "/app-icon.jpg",
