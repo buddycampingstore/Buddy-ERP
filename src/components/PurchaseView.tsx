@@ -16,17 +16,18 @@ import {
   Plus,
   Trash2,
   Calendar,
-  DollarSign,
   Truck,
   Package,
-  ShieldAlert,
   Check,
   Clock,
   ChevronRight,
   ChevronDown,
-  Info,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Search,
+  X,
+  AlertTriangle
 } from 'lucide-react';
+import { ImageLightbox } from './ImageLightbox';
 
 interface PurchaseViewProps {
   data: AppData;
@@ -48,6 +49,9 @@ interface PurchaseViewProps {
   loadingProducts: boolean;
   prefillVariantId?: string | null;
   onClearPrefill?: () => void;
+  quickOpen?: boolean;
+  onConsumeQuickOpen?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface NewBatchItem {
@@ -69,7 +73,10 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   productsLoaded,
   loadingProducts,
   prefillVariantId,
-  onClearPrefill
+  onClearPrefill,
+  quickOpen,
+  onConsumeQuickOpen,
+  onDirtyChange
 }) => {
   const brandById = React.useMemo(() => new Map(data.brands.map((brand) => [brand.id, brand])), [data.brands]);
   const modelById = React.useMemo(() => new Map(data.models.map((model) => [model.id, model])), [data.models]);
@@ -90,6 +97,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const [saveError, setSaveError] = useState('');
   const savingRef = React.useRef(false);
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
+  const [historySearch, setHistorySearch] = useState('');
 
   // --- IMAGE LIGHTBOX STATE ---
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -210,6 +218,62 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       setIsAdding(true);
     }
   }, [productOptions.length, loadingProducts, pendingOpenAfterProducts, productsLoaded]);
+
+  React.useEffect(() => {
+    if (!quickOpen) return;
+    if (!productsLoaded) {
+      if (!loadingProducts) void ensureProductsLoaded();
+      return;
+    }
+    if (productOptions.length > 0) {
+      setIsAdding(true);
+    }
+    onConsumeQuickOpen?.();
+  }, [ensureProductsLoaded, loadingProducts, onConsumeQuickOpen, productOptions.length, productsLoaded, quickOpen]);
+
+  const isFormDirty = isAdding && (
+    items.some(i => i.variant_id !== '' || i.unit_price !== '') ||
+    shippingCost > 0 ||
+    otherCost > 0 ||
+    note.trim() !== ''
+  );
+
+  React.useEffect(() => {
+    onDirtyChange?.(isFormDirty);
+    return () => onDirtyChange?.(false);
+  }, [isFormDirty, onDirtyChange]);
+
+  const variantRowCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    items.forEach(item => {
+      if (item.variant_id) counts.set(item.variant_id, (counts.get(item.variant_id) || 0) + 1);
+    });
+    return counts;
+  }, [items]);
+
+  const filteredBatches = React.useMemo(() => {
+    const q = historySearch.toLocaleLowerCase('th').trim();
+    if (!q) return data.purchaseBatches;
+    return data.purchaseBatches.filter(batch => {
+      if (batch.id.toLocaleLowerCase('th').includes(q)) return true;
+      if (batch.date.toLocaleLowerCase('th').includes(q)) return true;
+      if ((batch.note || '').toLocaleLowerCase('th').includes(q)) return true;
+      return batch.items.some(item => {
+        const variant = variantById.get(item.variant_id);
+        const model = variant ? modelById.get(variant.model_id) : null;
+        const brand = model ? brandById.get(model.brand_id) : null;
+        const text = [
+          brand?.name,
+          model?.name,
+          variant?.color,
+          item.brand_name_snapshot,
+          item.model_name_snapshot,
+          item.variant_color_snapshot
+        ].filter(Boolean).join(' ').toLocaleLowerCase('th');
+        return text.includes(q);
+      });
+    });
+  }, [brandById, data.purchaseBatches, historySearch, modelById, variantById]);
 
   // --- CALCULATIONS FOR PREVIEW ---
   const totalQty_ใหม่ = items.reduce((sum, i) => sum + i.qty, 0);
@@ -367,9 +431,16 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 	                    const currentBrand = currentModel ? brandById.get(currentModel.brand_id) : null;
 
                     const currentImage = selectedVariant?.image || currentModel?.image || '';
+                    const isDuplicateVariant = Boolean(item.variant_id) && (variantRowCounts.get(item.variant_id) || 0) > 1;
 
                     return (
-                      <div key={idx} className="bg-slate-50/50 p-3 md:p-3.5 border border-slate-100 rounded-xl space-y-3 relative group">
+                      <div key={idx} className={`p-3 md:p-3.5 border rounded-xl space-y-3 relative group ${isDuplicateVariant ? 'bg-amber-50/40 border-amber-300' : 'bg-slate-50/50 border-slate-100'}`}>
+                        {isDuplicateVariant && (
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                            <AlertTriangle className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                            <span>เลือกสีนี้ซ้ำหลายแถว — แนะนำให้รวมจำนวนไว้ในแถวเดียวเพื่อให้พรีวิว WAC ตรงที่สุด</span>
+                          </div>
+                        )}
                         <div className="flex flex-col md:flex-row md:items-end gap-3.5">
                           {/* Image Thumbnail Selection Preview */}
                           <div className="shrink-0 flex items-center justify-center" id={`purchase-row-image-container-${idx}`}>
@@ -537,16 +608,37 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       ) : (
         // ================== STATE: BATCH HISTORY ==================
         <div className="space-y-4 animate-fade-in" id="purchase-history">
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex justify-between items-center">
+          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-slate-800 text-sm">ประวัติรับเข้า</h3>
-              <p className="text-xs text-slate-400">ประวัติการนำเข้ารับสต็อกและการตั้งบันทึกบัญชีของทางร้าน</p>
+              <p className="text-xs text-slate-500">ค้นหาตามรหัสล็อต วันที่ หมายเหตุ หรือชื่อสินค้า</p>
+            </div>
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-xl w-full md:max-w-xs text-xs focus-within:border-emerald-700 focus-within:bg-white transition-colors">
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+              <input
+                type="text"
+                aria-label="ค้นหาประวัติรับเข้า"
+                placeholder="ค้นหาล็อต วันที่ หมายเหตุ หรือสินค้า"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                className="min-h-9 bg-transparent outline-hidden w-full text-slate-700 text-xs"
+              />
+              {historySearch && (
+                <button
+                  type="button"
+                  onClick={() => setHistorySearch('')}
+                  aria-label="ล้างคำค้นหา"
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
 	          <div className="space-y-3">
-	            {data.purchaseBatches.length > 0 ? (
-              data.purchaseBatches.map(batch => {
+	            {filteredBatches.length > 0 ? (
+              filteredBatches.map(batch => {
                 const totalBatchQty = batch.items.reduce((sum, i) => sum + i.qty, 0);
                 const itemsSum = batch.items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
                 const completeCost = itemsSum + batch.shipping_cost + batch.other_cost;
@@ -759,6 +851,21 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   </div>
                 );
               })
+            ) : historySearch.trim() ? (
+              <div className="bg-white p-8 text-center border border-slate-200 rounded-2xl space-y-3">
+                <Search className="w-8 h-8 text-slate-300 mx-auto" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-800">ไม่พบล็อตรับเข้าที่ค้นหา</h3>
+                  <p className="text-xs text-slate-500 mt-1">ลองเปลี่ยนคำค้นหา หรือกดโหลดประวัติเพิ่มเติมด้านล่าง</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHistorySearch('')}
+                  className="text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                >
+                  ล้างคำค้นหา
+                </button>
+              </div>
             ) : (
               <div className="bg-white p-8 md:p-12 text-center border border-slate-200 rounded-2xl space-y-3">
                 <Truck className="w-9 h-9 text-slate-300 mx-auto" />
@@ -797,44 +904,11 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 	      )}
 
       {/* --- IMAGE LIGHTBOX MODAL --- */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-4 z-50 animate-fade-in"
-          id="image-lightbox-modal"
-          onClick={() => setPreviewImage(null)}
-        >
-          {/* Top panel: Title & Close Button */}
-          <div className="w-full max-w-2xl flex justify-between items-center text-white mb-3 px-1 animate-slide-up">
-            <span className="text-xs font-bold bg-emerald-700 text-white px-2.5 py-1 rounded-full uppercase tracking-tight shadow-sm">
-              {previewTitle || 'ขยายรูปภาพ'}
-            </span>
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white flex items-center justify-center font-bold text-sm transition-all shadow-md cursor-pointer"
-              title="ปิดหน้าต่าง"
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Interactive Zoomable Image container */}
-          <div
-            className="relative w-full max-w-2xl max-h-[75vh] flex items-center justify-center bg-slate-900/50 rounded-2xl overflow-hidden border border-white/10 shadow-2xl animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={previewImage}
-              alt={previewTitle}
-              className="max-w-full max-h-[75vh] object-contain rounded-2xl select-none"
-              referrerPolicy="no-referrer"
-            />
-          </div>
-
-          <p className="text-[11px] text-white/50 mt-4 animate-slide-up select-none">
-            คลิกพื้นที่สีดำรอบนอกเพื่อกลับเข้าสู่หน้าหลัก
-          </p>
-        </div>
-      )}
+      <ImageLightbox
+        src={previewImage}
+        title={previewTitle}
+        onClose={() => setPreviewImage(null)}
+      />
     </div>
   );
 };

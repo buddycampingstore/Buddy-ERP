@@ -16,7 +16,8 @@ import {
   TrendingDown,
   ChevronLeft,
   ChevronRight,
-  ArrowUpRight
+  ArrowUpRight,
+  Plus
 } from 'lucide-react';
 import { getLocalYearMonth } from '../lib/finance';
 import { 
@@ -43,6 +44,8 @@ interface DashboardViewProps {
   onOpenPendingOrders: () => void;
   onOpenOrderById: (orderId: string) => void;
   onRestockVariant: (variantId: string) => void;
+  onQuickCreateOrder: () => void;
+  onQuickCreatePurchase: () => void;
 }
 
 const shiftYearMonth = (yearMonth: string, deltaMonths: number): string => {
@@ -68,7 +71,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onOpenPendingOrders,
   onOpenOrderById,
-  onRestockVariant
+  onRestockVariant,
+  onQuickCreateOrder,
+  onQuickCreatePurchase
 }) => {
   const COLORS = ['#047857', '#10b981', '#6ee7b7'];
   const currentMonth = getLocalYearMonth();
@@ -136,6 +141,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           )}
         </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onQuickCreateOrder}
+          className="min-h-11 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-800 flex items-center gap-1.5"
+        >
+          <Plus className="size-4" aria-hidden="true" /> สร้างออเดอร์ใหม่
+        </button>
+        <button
+          type="button"
+          onClick={onQuickCreatePurchase}
+          className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 flex items-center gap-1.5"
+        >
+          <Plus className="size-4" aria-hidden="true" /> รับสินค้าเข้าคลัง
+        </button>
       </div>
 
       {setupGuideReady && !setupProgress.isComplete && (

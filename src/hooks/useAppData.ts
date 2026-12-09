@@ -309,6 +309,7 @@ export function useAppData() {
   const productsRequestRef = useRef<Promise<Required<ProductsPayload>> | null>(null);
   const customersLoadedRef = useRef(false);
   const orderFiltersRef = useRef(orderFilters);
+  const dashboardMonthRef = useRef(getLocalYearMonth());
   const requestIds = useRef<Record<LoadTarget, number>>({
     dashboard: 0, products: 0, purchase: 0, orders: 0, archived: 0
   });
@@ -379,14 +380,16 @@ export function useAppData() {
     return mapOrdersPagePayload(payload);
   }, []);
 
-  const loadDashboard = useCallback(async (month = getLocalYearMonth()) => {
+  const loadDashboard = useCallback(async (month?: string) => {
+    const targetMonth = month ?? dashboardMonthRef.current;
+    dashboardMonthRef.current = targetMonth;
     const requestId = ++requestIds.current.dashboard;
     setLoadingDashboard(true);
     setLoadError('dashboard');
 
     try {
       const { data: summary, error } = await supabase.rpc('get_dashboard_summary', {
-        p_month: month
+        p_month: targetMonth
       });
       assertNoError(error);
       if (requestId === requestIds.current.dashboard) setDashboardSummary(mapDashboardSummary(summary));

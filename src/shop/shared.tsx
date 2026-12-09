@@ -79,11 +79,13 @@ export const FacebookButton: React.FC<{
   onDark?: boolean;
   label?: string;
   showIcon?: boolean;
-}> = ({ className = '', onDark = false, label = 'ทักเพจเพื่อสั่งซื้อ', showIcon = true }) => (
+  onClick?: () => void;
+}> = ({ className = '', onDark = false, label = 'ทักเพจเพื่อสั่งซื้อ', showIcon = true, onClick }) => (
   <motion.a
     href={STORE.facebookUrl}
     target="_blank"
     rel="noopener noreferrer"
+    onClick={onClick}
     whileHover={{ y: -2 }}
     whileTap={{ scale: 0.97 }}
     transition={{ type: 'spring', stiffness: 400, damping: 22 }}

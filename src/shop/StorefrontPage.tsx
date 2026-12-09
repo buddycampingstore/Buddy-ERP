@@ -29,6 +29,7 @@ export const StorefrontPage: React.FC = () => {
   const reduce = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBrandId, setSelectedBrandId] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'recommended' | 'price_asc' | 'price_desc'>('recommended');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [favOnly, setFavOnly] = useState(false);
   const [detail, setDetail] = useState<{ modelId: string; variantId?: string } | null>(() => {
@@ -139,7 +140,7 @@ export const StorefrontPage: React.FC = () => {
 
   const filteredCards = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return modelCards.filter(card => {
+    const list = modelCards.filter(card => {
       if (selectedBrandId !== 'all' && card.brandId !== selectedBrandId) return false;
       if (inStockOnly && card.totalStock === 0) return false;
       if (favOnly && !favorites.includes(card.modelId)) return false;
@@ -151,14 +152,44 @@ export const StorefrontPage: React.FC = () => {
         card.variants.some(v => v.color.toLowerCase().includes(q))
       );
     });
-  }, [modelCards, searchQuery, selectedBrandId, inStockOnly, favOnly, favorites]);
+
+    if (sortBy === 'recommended') return list;
+
+    const getSortPrice = (card: ModelCard) => {
+      const inStockPrices = card.variants.filter(v => v.qty_in_stock > 0 && v.standard_sale_price > 0).map(v => v.standard_sale_price);
+      const allPrices = card.variants.filter(v => v.standard_sale_price > 0).map(v => v.standard_sale_price);
+      const pool = inStockPrices.length > 0 ? inStockPrices : allPrices;
+      if (pool.length === 0) return null;
+      return sortBy === 'price_asc' ? Math.min(...pool) : Math.max(...pool);
+    };
+
+    return [...list].sort((a, b) => {
+      const pa = getSortPrice(a);
+      const pb = getSortPrice(b);
+      if (pa === null && pb === null) return 0;
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      return sortBy === 'price_asc' ? pa - pb : pb - pa;
+    });
+  }, [modelCards, searchQuery, selectedBrandId, sortBy, inStockOnly, favOnly, favorites]);
 
   const detailCard = detail ? modelCards.find(c => c.modelId === detail.modelId) : undefined;
 
-  const hasFilter = searchQuery.trim() !== '' || selectedBrandId !== 'all' || inStockOnly || favOnly;
+  useEffect(() => {
+    if (loading || error || !detail || detailCard) return;
+    flash('ไม่พบสินค้ารายการนี้ หรืออาจปิดการขายแล้ว');
+    closeDetail();
+  }, [closeDetail, detail, detailCard, error, flash, loading]);
+
+  const onOrderClick = useCallback((copiedText: string) => {
+    flash(`คัดลอก "${copiedText}" แล้ว · วางในแชทเพจได้เลย`);
+  }, [flash]);
+
+  const hasFilter = searchQuery.trim() !== '' || selectedBrandId !== 'all' || sortBy !== 'recommended' || inStockOnly || favOnly;
   const clearFilters = useCallback(() => {
     setSearchQuery('');
     setSelectedBrandId('all');
+    setSortBy('recommended');
     setInStockOnly(false);
     setFavOnly(false);
   }, []);
@@ -273,7 +304,7 @@ export const StorefrontPage: React.FC = () => {
             <FacebookButton className="hidden md:inline-flex text-xs py-2.5 px-4 shrink-0" />
           </div>
 
-          {/* Brand filter + stock / favourites toggles */}
+          {/* Brand filter + sort + stock / favourites toggles */}
           <div className="flex flex-wrap items-center gap-2">
             {brandsWithProducts.length > 0 && (
               <select value={selectedBrandId} aria-label="เลือกแบรนด์"
@@ -285,6 +316,17 @@ export const StorefrontPage: React.FC = () => {
                 ))}
               </select>
             )}
+
+            <select
+              value={sortBy}
+              aria-label="เรียงลำดับสินค้า"
+              onChange={event => setSortBy(event.target.value as 'recommended' | 'price_asc' | 'price_desc')}
+              className="min-h-11 max-w-full rounded-full border border-bark/20 bg-cream px-3 text-sm font-semibold text-bark"
+            >
+              <option value="recommended">เรียง: แนะนำ</option>
+              <option value="price_asc">ราคา: ต่ำ → สูง</option>
+              <option value="price_desc">ราคา: สูง → ต่ำ</option>
+            </select>
 
             <span className="flex-1 min-w-2" />
 
@@ -412,6 +454,7 @@ export const StorefrontPage: React.FC = () => {
                     isFavorite={isFavorite(card.modelId)}
                     onToggleFavorite={onToggleFavorite}
                     onOpenDetail={openDetail}
+                    onOrderClick={onOrderClick}
                   />
                 ))}
               </motion.div>

@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { X, Image as ImageIcon, MessageCircle } from 'lucide-react';
+import { X, Image as ImageIcon, MessageCircle, Link2, Copy } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   FacebookButton, formatBaht, getDynamicColorStyles,
@@ -45,13 +45,24 @@ export const ProductDetailModal: React.FC<{
 
   // Ordering by message is easier than by product code, so hand the customer
   // the exact model + colour string to paste into the chat.
+  const modelAndColorText = `${card.modelName}${selected?.color ? ` · สี${selected.color}` : ''}`;
+
   const copyModelAndColor = async () => {
-    const text = `${card.modelName} · สี${selected?.color || ''}`;
     try {
-      await navigator.clipboard.writeText(text);
-      setCopyStatus(`คัดลอกแล้ว · ${text}`);
+      await navigator.clipboard.writeText(modelAndColorText);
+      setCopyStatus(`คัดลอกแล้ว · ${modelAndColorText}`);
     } catch {
       setCopyStatus('คัดลอกไม่สำเร็จ พิมพ์ชื่อรุ่นและสีในแชทได้เลย');
+    }
+  };
+
+  const copyProductLink = async () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}${window.location.search}#p=${encodeURIComponent(card.modelId)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyStatus('คัดลอกลิงก์สินค้าแล้ว แชร์หรือส่งเข้าแชทได้เลย');
+    } catch {
+      setCopyStatus('คัดลอกลิงก์ไม่สำเร็จ กรุณาคัดลอกจากแถบที่อยู่ด้านบน');
     }
   };
 
@@ -185,15 +196,33 @@ export const ProductDetailModal: React.FC<{
 
               {/* CTA */}
               <div className="mt-6 sm:mt-auto sm:pt-6 flex flex-col gap-2.5 pb-1">
-                <FacebookButton className="w-full min-h-12.5 text-[15px]" />
-                <button
-                  type="button"
-                  onClick={copyModelAndColor}
-                  className="w-full min-h-11 rounded-full border border-bark/15 bg-paper text-bark text-[13.5px] font-semibold cursor-pointer transition-[background-color,border-color] hover:bg-panel hover:border-copper"
-                >
-                  คัดลอกชื่อรุ่นและสี
-                </button>
-                {copyStatus && <p role="status" className="text-sm text-bark">{copyStatus}</p>}
+                <FacebookButton
+                  onClick={() => {
+                    navigator.clipboard?.writeText(modelAndColorText)
+                      .then(() => setCopyStatus(`คัดลอกแล้ว · ${modelAndColorText}`))
+                      .catch(() => {});
+                  }}
+                  className="w-full min-h-12.5 text-[15px]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={copyModelAndColor}
+                    className="min-h-11 rounded-full border border-bark/15 bg-paper px-3 text-[13px] font-semibold text-bark cursor-pointer transition-[background-color,border-color] hover:bg-panel hover:border-copper flex items-center justify-center gap-1.5"
+                  >
+                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    คัดลอกรุ่น/สี
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copyProductLink}
+                    className="min-h-11 rounded-full border border-bark/15 bg-paper px-3 text-[13px] font-semibold text-bark cursor-pointer transition-[background-color,border-color] hover:bg-panel hover:border-copper flex items-center justify-center gap-1.5"
+                  >
+                    <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    คัดลอกลิงก์
+                  </button>
+                </div>
+                {copyStatus && <p role="status" className="text-xs font-medium text-bark text-center">{copyStatus}</p>}
                 <p className="text-[11.5px] text-muted text-center leading-relaxed flex items-center justify-center gap-1 mt-1">
                   <MessageCircle className="w-3 h-3 text-tan shrink-0" />
                   ทักพร้อมแจ้งรุ่น "{card.modelName}" และสี{selected?.color || ''} ได้เลย

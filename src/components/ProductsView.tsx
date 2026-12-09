@@ -13,6 +13,8 @@ import {
 import { getVariantStockQty } from '../lib/finance';
 import { SetupProgress, SetupStep, SetupTargetTab } from '../lib/setupProgress';
 import { SetupGuide } from './SetupGuide';
+import { ImageLightbox } from './ImageLightbox';
+import { useConfirm } from './ConfirmDialog';
 import {
   Plus,
   Edit2,
@@ -110,6 +112,20 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [variantImage, setVariantImage] = useState('');
   const [savingForm, setSavingForm] = useState<'brand' | 'model' | 'variant' | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
+
+  React.useEffect(() => {
+    if (!showBrandForm && !showModelForm && !showVariantForm && !showArchivedPanel) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || savingForm || uploadingImage) return;
+      if (showVariantForm) setShowVariantForm(false);
+      else if (showModelForm) setShowModelForm(false);
+      else if (showBrandForm) setShowBrandForm(false);
+      else if (showArchivedPanel) setShowArchivedPanel(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [savingForm, showArchivedPanel, showBrandForm, showModelForm, showVariantForm, uploadingImage]);
 
   // Duplicate names fragment the catalog (two "Naturehike" trees, two SKUs of
   // the same physical colour) — warn before creating a same-name sibling.
@@ -234,34 +250,49 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     }
   };
 
-  const handleConfirmDeleteBrand = (id: string, name: string) => {
+  const handleConfirmDeleteBrand = async (id: string, name: string) => {
     const isUsed = data.models.some(m => m.brand_id === id);
-    const msg = isUsed 
-      ? `แบรนด์ "${name}" มีรุ่นและสีผูกอยู่ ต้องการซ่อนแบรนด์นี้หรือไม่?`
-      : `ต้องการซ่อนแบรนด์ "${name}" หรือไม่?`;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: `ซ่อนแบรนด์ "${name}"`,
+      message: isUsed
+        ? `แบรนด์ "${name}" มีรุ่นและสีผูกอยู่ การซ่อนจะซ่อนรุ่นและสีทั้งหมดใต้แบรนด์นี้ด้วย (สามารถกู้คืนได้ภายหลัง)`
+        : `ต้องการซ่อนแบรนด์ "${name}" ออกจากรายการหลักหรือไม่? (สามารถกู้คืนได้ภายหลัง)`,
+      confirmLabel: 'ซ่อนแบรนด์',
+      tone: 'danger'
+    });
+    if (!ok) return;
     archiveBrand(id)
       .then(() => alert('ซ่อนแบรนด์เรียบร้อยแล้ว'))
       .catch((err: any) => alert(`ซ่อนแบรนด์ไม่สำเร็จ: ${err.message || err}`));
   };
 
-  const handleConfirmDeleteModel = (id: string, name: string) => {
+  const handleConfirmDeleteModel = async (id: string, name: string) => {
     const isUsed = data.variants.some(v => v.model_id === id);
-    const msg = isUsed 
-      ? `รุ่น "${name}" มีสีผูกอยู่ ต้องการซ่อนรุ่นและสีทั้งหมดหรือไม่?`
-      : `ต้องการซ่อนรุ่น "${name}" หรือไม่?`;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: `ซ่อนรุ่น "${name}"`,
+      message: isUsed
+        ? `รุ่น "${name}" มีสีผูกอยู่ การซ่อนจะซ่อนสีทั้งหมดใต้รุ่นนี้ด้วย (สามารถกู้คืนได้ภายหลัง)`
+        : `ต้องการซ่อนรุ่น "${name}" ออกจากรายการหลักหรือไม่? (สามารถกู้คืนได้ภายหลัง)`,
+      confirmLabel: 'ซ่อนรุ่น',
+      tone: 'danger'
+    });
+    if (!ok) return;
     archiveModel(id)
       .then(() => alert('ซ่อนรุ่นสินค้าเรียบร้อยแล้ว'))
       .catch((err: any) => alert(`ซ่อนรุ่นสินค้าไม่สำเร็จ: ${err.message || err}`));
   };
 
-  const handleConfirmDeleteVariant = (id: string, color: string, name: string) => {
+  const handleConfirmDeleteVariant = async (id: string, color: string, name: string) => {
     const count = getVariantStockQty(data.stockSummary, id);
-    const msg = count > 0 
-      ? `สี "${color}" ของ ${name} ยังมีสต็อก ${count} ตัว ต้องการซ่อนสีนี้หรือไม่?`
-      : `ต้องการซ่อนสี "${color}" ของ ${name} หรือไม่?`;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: `ซ่อนสี "${color}"`,
+      message: count > 0
+        ? `สี "${color}" ของ ${name} ยังมีสต็อกคงเหลือ ${count} ชิ้น ต้องการซ่อนสีนี้หรือไม่? (สามารถกู้คืนได้ภายหลัง)`
+        : `ต้องการซ่อนสี "${color}" ของ ${name} หรือไม่? (สามารถกู้คืนได้ภายหลัง)`,
+      confirmLabel: 'ซ่อนสีสินค้า',
+      tone: 'danger'
+    });
+    if (!ok) return;
     archiveVariant(id)
       .then(() => alert('ซ่อนสีสินค้าเรียบร้อยแล้ว'))
       .catch((err: any) => alert(`ซ่อนสีสินค้าไม่สำเร็จ: ${err.message || err}`));
@@ -1430,45 +1461,57 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
       {/* 1. BRAND DIALOG */}
       {showBrandForm && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in" id="brand-modal">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slide-up border border-slate-100">
-            <div className="bg-slate-900 text-white p-4 px-6 flex justify-between items-center">
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in"
+          id="brand-modal"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => { if (!savingForm) setShowBrandForm(false); }}
+        >
+          <div
+            className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slide-up border border-slate-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-900 text-white p-4 px-5 flex justify-between items-center">
               <h3 className="font-bold text-sm flex items-center gap-1.5">
                 <Tag className="w-4 h-4" /> {brandEditId ? 'แก้ไขข้อมูลแบรนด์' : 'เพิ่มแบรนด์ใหม่'}
               </h3>
-              <button 
+              <button
+                type="button"
+                aria-label="ปิดหน้าต่าง"
                 onClick={() => setShowBrandForm(false)}
-                className="text-white/60 hover:text-white font-bold"
+                className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleSaveBrand} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ชื่อแบรนด์สินค้า</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">ชื่อแบรนด์สินค้า</label>
                 <input
                   type="text"
                   required
+                  autoFocus
                   placeholder="เช่น Naturehike, DOD, Helinox"
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                  className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
                 />
               </div>
               <div className="flex gap-2 justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => setShowBrandForm(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 rounded-xl"
+                  className="min-h-10 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={savingForm === 'brand'}
-                  className="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-xl"
+                  className="min-h-10 px-5 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white rounded-xl"
                 >
-                  บันทึกแบรนด์
+                  {savingForm === 'brand' ? 'กำลังบันทึก...' : 'บันทึกแบรนด์'}
                 </button>
               </div>
             </form>
@@ -1478,26 +1521,37 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
       {/* 2. MODEL DIALOG */}
       {showModelForm && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50" id="model-modal">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden border border-slate-100">
-            <div className="bg-slate-900 text-white p-4 px-6 flex justify-between items-center">
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          id="model-modal"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => { if (!savingForm && !uploadingImage) setShowModelForm(false); }}
+        >
+          <div
+            className="bg-white w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl shadow-xl overflow-hidden border border-slate-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-900 text-white p-4 px-5 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-sm flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4" /> {modelEditId ? 'แก้ไขข้อมูลโมเดลรุ่น' : 'เพิ่มโมเดลรุ่นสินค้าใหม่'}
+                <BookOpen className="w-4 h-4" /> {modelEditId ? 'แก้ไขข้อมูลรุ่นสินค้า' : 'เพิ่มรุ่นสินค้าใหม่'}
               </h3>
               <button
+                type="button"
+                aria-label="ปิดหน้าต่าง"
                 onClick={() => setShowModelForm(false)}
-                className="text-white/60 hover:text-white font-bold"
+                className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveModel} className="p-6 space-y-4">
+            <form onSubmit={handleSaveModel} className="p-6 space-y-4 overflow-y-auto">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">เลือกแบรนด์</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">เลือกแบรนด์</label>
                 <select
                   value={modelBrandId}
                   onChange={(e) => setModelBrandId(e.target.value)}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
+                  className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
                   required
                 >
                   {activeBrands.map(b => (
@@ -1506,42 +1560,108 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ชื่อรุ่นโมเดลสินค้า</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">ชื่อรุ่นสินค้า</label>
                 <input
                   type="text"
                   required
+                  autoFocus
                   placeholder="เช่น Folding Wooden Chair, Sugoi Chair"
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                  className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">
-                  สเปค / รายละเอียดสินค้า <span className="text-slate-400 normal-case font-normal">(ไม่บังคับ · แสดงบนหน้าร้านออนไลน์)</span>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                  สเปค / รายละเอียดสินค้า <span className="text-slate-400 font-normal">(ไม่บังคับ · แสดงบนหน้าร้าน)</span>
                 </label>
                 <textarea
-                  rows={4}
-                  placeholder="เช่น วัสดุอลูมิเนียม รับน้ำหนัก 120 กก. น้ำหนักเก้าอี้ 1.1 กก. พับเก็บได้ พร้อมถุงพกพา"
+                  rows={3}
+                  placeholder="เช่น วัสดุอลูมิเนียม รับน้ำหนัก 120 กก. น้ำหนัก 1.1 กก. พับเก็บได้ พร้อมถุงพกพา"
                   value={modelDescription}
                   onChange={(e) => setModelDescription(e.target.value)}
-                  className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800 resize-y"
+                  className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800 resize-y"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                  รูปหลักของรุ่น <span className="text-slate-400 font-normal">(ใช้เป็นรูปตั้งต้นถ้าสียังไม่มีรูปแยก)</span>
+                </label>
+                {modelImage ? (
+                  <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-slate-200 mb-2.5 bg-slate-50">
+                    <img src={modelImage} alt="ตัวอย่างรูปรุ่น" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                    <button
+                      type="button"
+                      onClick={() => setModelImage('')}
+                      aria-label="ลบรูปภาพ"
+                      className="absolute top-1 right-1 grid size-6 place-items-center bg-rose-600 hover:bg-rose-700 text-white rounded-full text-xs shadow-md"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="w-28 h-28 rounded-xl border border-dashed border-slate-300 mb-2.5 bg-slate-50 flex flex-col items-center justify-center text-slate-400 gap-1">
+                    <Image className="w-5 h-5 text-slate-400" />
+                    <span className="text-[11px]">ไม่มีรูปภาพ</span>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    placeholder="วางลิงก์รูปภาพหลัก (URL)"
+                    value={modelImage}
+                    onChange={(e) => setModelImage(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                  />
+                  <div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="model-image-file"
+                      className="hidden"
+                      disabled={uploadingImage}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          alert('ขนาดไฟล์ภาพใหญ่เกินไป กรุณาเลือกไม่เกิน 2MB');
+                          return;
+                        }
+                        setUploadingImage(true);
+                        try {
+                          const url = await uploadVariantImage(file);
+                          setModelImage(url);
+                        } catch (err: any) {
+                          alert(`อัปโหลดรูปสินค้าไม่สำเร็จ: ${err.message || err}`);
+                        } finally {
+                          setUploadingImage(false);
+                        }
+                      }}
+                    />
+                    <label
+                      htmlFor="model-image-file"
+                      className="flex min-h-10 items-center justify-center cursor-pointer border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold px-3 text-xs rounded-xl"
+                    >
+                      {uploadingImage ? 'กำลังอัปโหลดรูป...' : 'อัปโหลดรูปรุ่นสินค้า'}
+                    </label>
+                  </div>
+                </div>
               </div>
               <div className="flex gap-2 justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => setShowModelForm(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 rounded-xl"
+                  className="min-h-10 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={savingForm === 'model' || uploadingImage}
-                  className="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-xl"
+                  className="min-h-10 px-5 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white rounded-xl"
                 >
-                  บันทึกรุ่นสินค้า
+                  {savingForm === 'model' ? 'กำลังบันทึก...' : 'บันทึกรุ่นสินค้า'}
                 </button>
               </div>
             </form>
@@ -1551,20 +1671,31 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
       {/* 3. VARIANT DIALOG */}
       {showVariantForm && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50" id="variant-modal">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden border border-slate-100 animate-slide-up">
-            <div className="bg-slate-900 text-white p-4 px-6 flex justify-between items-center">
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+          id="variant-modal"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => { if (!savingForm && !uploadingImage) setShowVariantForm(false); }}
+        >
+          <div
+            className="bg-white w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl shadow-xl overflow-hidden border border-slate-100 animate-slide-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-900 text-white p-4 px-5 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-sm flex items-center gap-1.5">
                 <Package className="w-4 h-4" /> {variantEditId ? 'แก้ไขตัวเลือกสี/สินค้า' : 'เพิ่มตัวเลือกสีสินค้าใหม่'}
               </h3>
               <button
+                type="button"
+                aria-label="ปิดหน้าต่าง"
                 onClick={() => setShowVariantForm(false)}
-                className="text-white/60 hover:text-white font-bold"
+                className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveVariant} className="p-6 space-y-4">
+            <form onSubmit={handleSaveVariant} className="p-6 space-y-4 overflow-y-auto">
               {activeModels.length === 0 ? (
                 <div className="text-slate-600 text-xs font-medium bg-amber-50 border border-amber-100 p-3 rounded-lg space-y-2">
                   <p>ยังไม่มีรุ่นสินค้า ต้องสร้างแบรนด์และรุ่นก่อนเพิ่มสี/SKU</p>
@@ -1582,11 +1713,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               ) : (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">เลือกแบรนด์และรุ่น</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">เลือกแบรนด์และรุ่น</label>
                     <select
                       value={variantModelId}
                       onChange={(e) => setVariantModelId(e.target.value)}
-                      className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
+                      className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl text-slate-800"
                       required
                     >
                       {activeModels.map(m => {
@@ -1600,18 +1731,19 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ชื่อสี / ตัวเลือกสินค้า</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">ชื่อสี / ตัวเลือกสินค้า</label>
                     <input
                       type="text"
                       required
-                      placeholder="เช่น สีกากี (Khaki), สีครีม, แดงสด (Scarlet)"
+                      autoFocus
+                      placeholder="เช่น สีกากี (Khaki), สีครีม, สีดำ"
                       value={variantColor}
                       onChange={(e) => setVariantColor(e.target.value)}
-                      className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                      className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ราคาขายตั้งต้น (บาท)</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">ราคาขายตั้งต้น (บาท)</label>
                     <input
                       type="number"
                       required
@@ -1620,27 +1752,27 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                       placeholder="เช่น 2400"
                       value={variantStandardSalePrice}
                       onChange={(e) => setVariantStandardSalePrice(e.target.value)}
-                      className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800 font-mono"
+                      className="w-full text-sm p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">รูปของสีนี้</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">รูปของสีนี้</label>
                     {variantImage ? (
-                      <div className="relative w-32 h-32 rounded-xl overflow-hidden border border-slate-200 mb-3 bg-slate-50 flex items-center justify-center">
-                        <img src={variantImage} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-slate-200 mb-2.5 bg-slate-50 flex items-center justify-center">
+                        <img src={variantImage} alt="ตัวอย่างรูปสีสินค้า" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         <button
                           type="button"
                           onClick={() => setVariantImage('')}
-                          className="absolute top-1 right-1 bg-rose-600 hover:bg-rose-700 text-white p-1 rounded-full text-[10px] cursor-pointer shadow-md"
-                          title="ลบรูปภาพ"
+                          aria-label="ลบรูปภาพ"
+                          className="absolute top-1 right-1 grid size-6 place-items-center bg-rose-600 hover:bg-rose-700 text-white rounded-full text-xs cursor-pointer shadow-md"
                         >
-                          ✕
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ) : (
-                      <div className="w-32 h-32 rounded-xl border border-dashed border-slate-300 mb-3 bg-slate-50 flex flex-col items-center justify-center text-slate-400 gap-1">
-                        <Image className="w-6 h-6 text-slate-400" />
-                        <span className="text-[10px]">ไม่มีรูปภาพ</span>
+                      <div className="w-28 h-28 rounded-xl border border-dashed border-slate-300 mb-2.5 bg-slate-50 flex flex-col items-center justify-center text-slate-400 gap-1">
+                        <Image className="w-5 h-5 text-slate-400" />
+                        <span className="text-[11px]">ไม่มีรูปภาพ</span>
                       </div>
                     )}
                     <div className="space-y-2">
@@ -1649,7 +1781,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         placeholder="วางลิงก์รูปภาพของสีนี้ (URL)"
                         value={variantImage}
                         onChange={(e) => setVariantImage(e.target.value)}
-                        className="w-full text-xs p-3 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
+                        className="w-full text-xs p-2.5 bg-slate-50 outline-hidden border border-slate-200 rounded-xl focus:border-emerald-700 focus:bg-white text-slate-800"
                       />
                       <div className="relative">
                         <input
@@ -1660,6 +1792,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                           disabled={uploadingImage}
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
+                            e.target.value = '';
                             if (!file) return;
                             if (file.size > 2 * 1024 * 1024) {
                               alert('ขนาดไฟล์ภาพใหญ่เกินไป กรุณาเลือกไม่เกิน 2MB');
@@ -1678,15 +1811,12 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         />
                         <label
                           htmlFor="variant-image-file"
-                          className="block text-center cursor-pointer border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold py-2 px-3 text-xs rounded-xl"
+                          className="flex min-h-10 items-center justify-center cursor-pointer border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold px-3 text-xs rounded-xl"
                         >
-                          อัปโหลดรูปสีนี้
+                          {uploadingImage ? 'กำลังอัปโหลดรูป...' : 'อัปโหลดรูปสีนี้'}
                         </label>
                       </div>
                     </div>
-                  </div>
-                  <div className="p-3 bg-emerald-50/55 rounded-xl border border-emerald-100 text-[11px] text-slate-600 leading-relaxed">
-                    💡 <strong>คำแนะนำ:</strong> เมื่อเพิ่มสีหลักใหม่เป็น SKU ตัวนี้ ระบบหลังบ้านจะบันทึกราคาขายเริ่มต้นและคำนวณ WAC ทันทีเมื่อสินค้าเข้าระบบ
                   </div>
                 </>
               )}
@@ -1694,16 +1824,16 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowVariantForm(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 rounded-xl"
+                  className="min-h-10 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   disabled={activeModels.length === 0 || savingForm === 'variant' || uploadingImage}
-                  className="px-5 py-2 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white rounded-xl"
+                  className="min-h-10 px-5 text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white rounded-xl"
                 >
-                  บันทึกข้อมูลสินค้า
+                  {savingForm === 'variant' ? 'กำลังบันทึก...' : 'บันทึกข้อมูลสินค้า'}
                 </button>
               </div>
             </form>
@@ -1712,44 +1842,13 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       )}
 
       {/* 4. IMAGE LIGHTBOX MODAL */}
-      {previewImage && (
-        <div 
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-4 z-50 animate-fade-in"
-          id="image-lightbox-modal"
-          onClick={() => setPreviewImage(null)}
-        >
-          {/* Top panel: Title & Close Button */}
-          <div className="w-full max-w-2xl flex justify-between items-center text-white mb-3 px-1 animate-slide-up">
-            <span className="text-xs font-bold bg-emerald-700 text-white px-2.5 py-1 rounded-full uppercase tracking-tight shadow-sm">
-              {previewTitle || 'ขยายรูปภาพ'}
-            </span>
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white flex items-center justify-center font-bold text-sm transition-all shadow-md cursor-pointer"
-              title="ปิดหน้าต่าง"
-            >
-              ✕
-            </button>
-          </div>
+      <ImageLightbox
+        src={previewImage}
+        title={previewTitle}
+        onClose={() => setPreviewImage(null)}
+      />
 
-          {/* Interactive Zoomable Image container */}
-          <div 
-            className="relative w-full max-w-2xl max-h-[75vh] flex items-center justify-center bg-slate-900/50 rounded-2xl overflow-hidden border border-white/10 shadow-2xl animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img 
-              src={previewImage} 
-              alt={previewTitle}
-              className="max-w-full max-h-[75vh] object-contain rounded-2xl select-none"
-              referrerPolicy="no-referrer"
-            />
-          </div>
-
-          <p className="text-[11px] text-white/50 mt-4 animate-slide-up select-none">
-            คลิกพื้นที่สีดำรอบนอกเพื่อกลับเข้าสู่หน้าหลัก
-          </p>
-        </div>
-      )}
+      {confirmDialog}
 
       {/* 5. ARCHIVED ("ซ่อน") ITEMS PANEL */}
       {showArchivedPanel && (

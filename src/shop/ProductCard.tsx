@@ -12,7 +12,8 @@ export const ProductCard: React.FC<{
   isFavorite: boolean;
   onToggleFavorite: (modelId: string) => void;
   onOpenDetail: (modelId: string, variantId?: string) => void;
-}> = ({ card, isFavorite, onToggleFavorite, onOpenDetail }) => {
+  onOrderClick?: (copiedText: string) => void;
+}> = ({ card, isFavorite, onToggleFavorite, onOpenDetail, onOrderClick }) => {
   const reduce = useReducedMotion();
 
   // Default the selected colour to the first one still in stock, so customers
@@ -184,7 +185,15 @@ export const ProductCard: React.FC<{
           >
             ดูรายละเอียด
           </button>
-          <FacebookButton label="ทักสั่ง" showIcon={false} className="flex-1 min-h-10.5 text-[13px]" />
+          <FacebookButton
+            label="ทักสั่ง"
+            showIcon={false}
+            onClick={() => {
+              const text = `${card.modelName}${selected?.color ? ` · สี${selected.color}` : ''}`;
+              navigator.clipboard?.writeText(text).then(() => onOrderClick?.(text)).catch(() => {});
+            }}
+            className="flex-1 min-h-10.5 text-[13px]"
+          />
         </div>
       </div>
     </motion.article>

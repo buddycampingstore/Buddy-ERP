@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, useCallback, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useAppData } from './hooks/useAppData';
 import logoImg from './assets/images/logo_1782269852938.jpg';
 import { getSetupProgress, type SetupTargetTab } from './lib/setupProgress';
 import { getLocalYearMonth } from './lib/finance';
+import { useConfirm } from './components/ConfirmDialog';
 import { 
   BarChart2, 
   Package, 
@@ -92,9 +93,17 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getLocalYearMonth());
   const [prefillPurchaseVariantId, setPrefillPurchaseVariantId] = useState<string | null>(null);
+  const [quickOpenPurchase, setQuickOpenPurchase] = useState(false);
+  const [quickOpenOrder, setQuickOpenOrder] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const hasUnsavedFormRef = useRef(false);
+  const { confirm, confirmDialog } = useConfirm();
   const storefrontHref = import.meta.env.DEV ? '/shop.html' : '/shop';
+
+  const handleDirtyChange = useCallback((dirty: boolean) => {
+    hasUnsavedFormRef.current = dirty;
+  }, []);
   const setupProgress = useMemo(
     () => getSetupProgress({
       ...data,
@@ -118,8 +127,8 @@ export default function App() {
     }
   };
 
-  const openTab = useCallback((tab: TabType) => {
-    if (tab === activeTab) return;
+  const switchTabImmediate = useCallback((tab: TabType) => {
+    hasUnsavedFormRef.current = false;
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'instant' });
 
@@ -127,12 +136,28 @@ export default function App() {
     if (tab === 'purchase' && !loadingSlices.purchase) void ensurePurchaseLoaded();
     if (tab === 'orders' && !loadingSlices.orders) void ensureOrdersLoaded();
   }, [
-    activeTab,
     ensureOrdersLoaded,
     ensureProductsLoaded,
     ensurePurchaseLoaded,
     loadingSlices
   ]);
+
+  const openTab = useCallback((tab: TabType) => {
+    if (tab === activeTab) return;
+    if (hasUnsavedFormRef.current) {
+      void confirm({
+        title: 'มีข้อมูลที่ยังไม่ได้บันทึก',
+        message: 'หากเปลี่ยนหน้าตอนนี้ ข้อมูลที่กำลังกรอกอยู่ในฟอร์มจะหายไป ต้องการเปลี่ยนหน้าหรือไม่?',
+        confirmLabel: 'เปลี่ยนหน้า',
+        cancelLabel: 'อยู่หน้าเดิม',
+        tone: 'danger'
+      }).then((ok) => {
+        if (ok) switchTabImmediate(tab);
+      });
+      return;
+    }
+    switchTabImmediate(tab);
+  }, [activeTab, confirm, switchTabImmediate]);
 
   const handleSelectMonth = useCallback((month: string) => {
     setSelectedMonth(month);
@@ -152,6 +177,16 @@ export default function App() {
   const handleRestockVariant = useCallback((variantId: string) => {
     setPrefillPurchaseVariantId(variantId);
     openTab('purchase');
+  }, [openTab]);
+
+  const handleQuickCreatePurchase = useCallback(() => {
+    setQuickOpenPurchase(true);
+    openTab('purchase');
+  }, [openTab]);
+
+  const handleQuickCreateOrder = useCallback(() => {
+    setQuickOpenOrder(true);
+    openTab('orders');
   }, [openTab]);
 
   const retry = {
@@ -190,6 +225,8 @@ export default function App() {
             onOpenPendingOrders={handleOpenPendingOrders}
             onOpenOrderById={handleOpenOrderById}
             onRestockVariant={handleRestockVariant}
+            onQuickCreateOrder={handleQuickCreateOrder}
+            onQuickCreatePurchase={handleQuickCreatePurchase}
           />
         );
       case 'products':
@@ -235,6 +272,9 @@ export default function App() {
             loadingProducts={loadingSlices.products}
             prefillVariantId={prefillPurchaseVariantId}
             onClearPrefill={() => setPrefillPurchaseVariantId(null)}
+            quickOpen={quickOpenPurchase}
+            onConsumeQuickOpen={() => setQuickOpenPurchase(false)}
+            onDirtyChange={handleDirtyChange}
           />
         );
       case 'orders':
@@ -261,6 +301,9 @@ export default function App() {
             ensureProductsLoaded={() => ensureProductsLoaded(Boolean(loadErrors.products))}
             productsLoaded={loadedSlices.products && !loadErrors.products}
             loadingProducts={loadingSlices.products}
+            quickOpen={quickOpenOrder}
+            onConsumeQuickOpen={() => setQuickOpenOrder(false)}
+            onDirtyChange={handleDirtyChange}
           />
         );
       default:
@@ -365,6 +408,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {confirmDialog}
     </div>
   );
 }

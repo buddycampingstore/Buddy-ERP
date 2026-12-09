@@ -18,6 +18,8 @@ import {
 } from '../types';
 import { getOrderProfit, getOrderRevenue, getOrderSubtotal } from '../lib/finance';
 import { SetupProgress, SetupTargetTab } from '../lib/setupProgress';
+import { ImageLightbox } from './ImageLightbox';
+import { useConfirm } from './ConfirmDialog';
 import {
   Plus,
   Trash2,
@@ -36,17 +38,22 @@ import {
 function CustomerPicker({
   customers,
   value,
-  onChange
+  onChange,
+  onUpdateCustomer
 }: {
   customers: Customer[];
   value: string;
   onChange: (value: string) => void;
+  onUpdateCustomer: (id: string, customerData: Omit<Customer, 'id'>) => Promise<void>;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const [query, setQuery] = useState('');
+  const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<Omit<Customer, 'id'>>({ name: '', phone: '', facebook: '', note: '' });
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const selected = customers.find(c => c.id === value);
   const q = query.toLocaleLowerCase('th').trim();
@@ -60,8 +67,37 @@ function CustomerPicker({
 
   const open = () => {
     setQuery('');
+    setEditingCustomerId(null);
     dialogRef.current?.showModal();
     searchRef.current?.focus();
+  };
+
+  const startEdit = (customer: Customer) => {
+    setEditingCustomerId(customer.id);
+    setEditDraft({
+      name: customer.name,
+      phone: customer.phone || '',
+      facebook: customer.facebook || '',
+      note: customer.note || ''
+    });
+  };
+
+  const saveEdit = async (customerId: string) => {
+    const trimmedName = editDraft.name.trim();
+    if (!trimmedName) {
+      alert('กรุณากรอกชื่อลูกค้า');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      await onUpdateCustomer(customerId, { ...editDraft, name: trimmedName });
+      setEditingCustomerId(null);
+      alert('อัปเดตข้อมูลลูกค้าเรียบร้อยแล้ว');
+    } catch (err: any) {
+      alert(`แก้ไขข้อมูลลูกค้าไม่สำเร็จ: ${err.message || err}`);
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   return (
@@ -81,8 +117,9 @@ function CustomerPicker({
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
-        onClose={() => triggerRef.current?.focus()}
-        className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[min(34rem,80dvh)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 open:flex backdrop:bg-slate-950/50"
+        onClose={() => { setEditingCustomerId(null); triggerRef.current?.focus(); }}
+        onClick={e => { if (e.target === e.currentTarget) dialogRef.current?.close(); }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[min(36rem,82dvh)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 open:flex backdrop:bg-slate-950/50"
       >
         <div className="p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -123,23 +160,86 @@ function CustomerPicker({
           {matches.length === 0 ? (
             <li className="px-3 py-4 text-sm text-slate-500" role="status">ไม่พบลูกค้าที่ค้นหา</li>
           ) : matches.map(c => (
-            <li key={c.id}>
-              <button
-                type="button"
-                aria-pressed={value === c.id}
-                onClick={() => { onChange(c.id); dialogRef.current?.close(); }}
-                className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 aria-pressed:bg-emerald-50"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {value === c.id && <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
-                  <span className="truncate font-medium text-slate-800">{c.name}</span>
-                </span>
-                {(c.phone || c.facebook) && (
-                  <span className="shrink-0 text-xs text-slate-500 truncate max-w-36">
-                    {c.phone || c.facebook}
-                  </span>
-                )}
-              </button>
+            <li key={c.id} className="py-0.5">
+              {editingCustomerId === c.id ? (
+                <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+                  <input
+                    type="text"
+                    value={editDraft.name}
+                    onChange={e => setEditDraft(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="ชื่อลูกค้า"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={editDraft.phone}
+                      onChange={e => setEditDraft(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="เบอร์โทร"
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={editDraft.facebook}
+                      onChange={e => setEditDraft(prev => ({ ...prev, facebook: e.target.value }))}
+                      placeholder="Facebook / ช่องทาง"
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={editDraft.note}
+                    onChange={e => setEditDraft(prev => ({ ...prev, note: e.target.value }))}
+                    placeholder="หมายเหตุ"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingCustomerId(null)}
+                      className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingEdit}
+                      onClick={() => void saveEdit(c.id)}
+                      className="min-h-9 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white disabled:bg-slate-300"
+                    >
+                      {savingEdit ? 'กำลังบันทึก...' : 'บันทึก'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={value === c.id}
+                    onClick={() => { onChange(c.id); dialogRef.current?.close(); }}
+                    className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 aria-pressed:bg-emerald-50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {value === c.id && <Check className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />}
+                      <span className="truncate font-medium text-slate-800">{c.name}</span>
+                    </span>
+                    {(c.phone || c.facebook) && (
+                      <span className="shrink-0 text-xs text-slate-500 truncate max-w-32">
+                        {c.phone || c.facebook}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startEdit(c)}
+                    aria-label={`แก้ไขข้อมูล ${c.name}`}
+                    title="แก้ไขข้อมูลลูกค้า"
+                    className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-emerald-700"
+                  >
+                    <Edit3 className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -191,6 +291,9 @@ interface OrdersViewProps {
   ensureProductsLoaded: () => Promise<void>;
   productsLoaded: boolean;
   loadingProducts: boolean;
+  quickOpen?: boolean;
+  onConsumeQuickOpen?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 interface NewOrderItem {
@@ -220,9 +323,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   ordersError,
   ensureProductsLoaded,
   productsLoaded,
-  loadingProducts
+  loadingProducts,
+  quickOpen,
+  onConsumeQuickOpen,
+  onDirtyChange
 }) => {
-  void updateCustomer;
+  const { confirm, confirmDialog } = useConfirm();
 
   const brandById = React.useMemo(() => new Map(data.brands.map((brand) => [brand.id, brand])), [data.brands]);
   const modelById = React.useMemo(() => new Map(data.models.map((model) => [model.id, model])), [data.models]);
@@ -338,7 +444,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const handleQuickStatusChange = async (orderId: string, nextStatus: OrderStatus) => {
     if (updatingStatusOrderId) return;
-    const ok = window.confirm(`เปลี่ยนสถานะออเดอร์เป็น "${STATUS_LABELS[nextStatus]}" ใช่หรือไม่?`);
+    const ok = await confirm({
+      title: 'เปลี่ยนสถานะออเดอร์',
+      message: `ยืนยันเปลี่ยนสถานะออเดอร์เป็น "${STATUS_LABELS[nextStatus]}" ใช่หรือไม่?`,
+      confirmLabel: STATUS_LABELS[nextStatus]
+    });
     if (!ok) return;
     setUpdatingStatusOrderId(orderId);
     try {
@@ -389,7 +499,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
     const duplicate = data.customers.find(c => c.name.trim().toLowerCase() === draftName.toLowerCase());
     if (duplicate) {
-      const ok = window.confirm(`มีลูกค้าชื่อ "${duplicate.name}" อยู่แล้ว ต้องการสร้างซ้ำอีกคนจริงหรือไม่?\n(ถ้าเป็นคนเดียวกัน กด Cancel แล้วเลือกจากรายชื่อเดิม)`);
+      const ok = await confirm({
+        title: 'พบชื่อลูกค้าซ้ำ',
+        message: `มีลูกค้าชื่อ "${duplicate.name}" อยู่แล้ว ต้องการสร้างซ้ำอีกคนจริงหรือไม่?\n(ถ้าเป็นคนเดียวกัน กดยกเลิกแล้วเลือกจากรายชื่อเดิม)`,
+        confirmLabel: 'สร้างซ้ำ'
+      });
       if (!ok) return;
     }
 
@@ -487,7 +601,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       return;
     }
     if (items.some(item => item.sale_price - item.discount === 0)) {
-      const ok = window.confirm('มีสินค้าราคา 0 บาทในบิลนี้ ต้องการบันทึกเป็นของแถมจริงหรือไม่?');
+      const ok = await confirm({
+        title: 'พบสินค้าราคา 0 บาท',
+        message: 'มีสินค้าราคา 0 บาทในบิลนี้ ต้องการบันทึกเป็นของแถมจริงหรือไม่?',
+        confirmLabel: 'บันทึกบิลนี้'
+      });
       if (!ok) return;
     }
 
@@ -587,6 +705,39 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const needsCatalogSetup = productsLoaded && productOptions.length === 0;
   const needsStockSetup = productsLoaded && productOptions.length > 0 && setupProgress.activeStockQty === 0;
   const hasActiveOrderFilter = orderFilters.status !== 'all' || orderFilters.search.trim().length > 0;
+
+  React.useEffect(() => {
+    if (!quickOpen) return;
+    if (!productsLoaded) {
+      if (!loadingProducts) void ensureProductsLoaded();
+      return;
+    }
+    if (productOptions.length > 0 && setupProgress.activeStockQty > 0) {
+      setIsAdding(true);
+    }
+    onConsumeQuickOpen?.();
+  }, [
+    ensureProductsLoaded,
+    loadingProducts,
+    onConsumeQuickOpen,
+    productOptions.length,
+    productsLoaded,
+    quickOpen,
+    setupProgress.activeStockQty
+  ]);
+
+  const isFormDirty = isAdding && (
+    Boolean(editingOrder) ||
+    items.some(i => i.variant_id !== '') ||
+    globalDiscount > 0 ||
+    shippingFee > 0 ||
+    shippingCost > 0
+  );
+
+  React.useEffect(() => {
+    onDirtyChange?.(isFormDirty);
+    return () => onDirtyChange?.(false);
+  }, [isFormDirty, onDirtyChange]);
 
   React.useEffect(() => {
     if (!pendingOpenAfterProducts || !productsLoaded || loadingProducts) return;
@@ -701,6 +852,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     customers={data.customers}
                     value={customerId}
                     onChange={setCustomerId}
+                    onUpdateCustomer={updateCustomer}
                   />
                   <button
                     type="button"
@@ -1232,8 +1384,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           <Edit3 className="size-4" aria-hidden="true" /> แก้ไขออเดอร์
                         </button>
                         <button
-                          onClick={() => {
-                            const ok = window.confirm(`ลบออเดอร์ ${order.id.slice(0, 8)} และคืนสต็อก ${order.items.length} ตัวเข้าคลังหรือไม่?`);
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: `ลบออเดอร์ #${order.id.replace('ord-', '').slice(0, 8)}`,
+                              message: `ต้องการลบออเดอร์นี้และคืนสต็อก ${order.items.length} ชิ้นกลับเข้าคลังหรือไม่?`,
+                              confirmLabel: 'ลบออเดอร์และคืนสต็อก',
+                              tone: 'danger'
+                            });
                             if (!ok) return;
                             deleteOrder(order.id)
                               .then(() => alert('ลบออเดอร์และคืนสต็อกเรียบร้อยแล้ว'))
@@ -1554,44 +1711,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       {/* Quick Customer modal removed */}
 
       {/* --- IMAGE LIGHTBOX MODAL --- */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center p-4 z-50 animate-fade-in"
-          id="order-image-lightbox-modal"
-          onClick={() => setPreviewImage(null)}
-        >
-          {/* Top panel: Title & Close Button */}
-          <div className="w-full max-w-2xl flex justify-between items-center text-white mb-3 px-1 animate-slide-up">
-            <span className="text-xs font-bold bg-emerald-700 text-white px-2.5 py-1 rounded-full uppercase tracking-tight shadow-sm">
-              {previewTitle || 'ขยายรูปภาพ'}
-            </span>
-            <button
-              onClick={() => setPreviewImage(null)}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white flex items-center justify-center font-bold text-sm transition-all shadow-md cursor-pointer"
-              title="ปิดหน้าต่าง"
-            >
-              ✕
-            </button>
-          </div>
+      <ImageLightbox
+        src={previewImage}
+        title={previewTitle}
+        onClose={() => setPreviewImage(null)}
+      />
 
-          {/* Interactive Zoomable Image container */}
-          <div
-            className="relative w-full max-w-2xl max-h-[75vh] flex items-center justify-center bg-slate-900/50 rounded-2xl overflow-hidden border border-white/10 shadow-2xl animate-slide-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={previewImage}
-              alt={previewTitle}
-              className="max-w-full max-h-[75vh] object-contain rounded-2xl select-none"
-              referrerPolicy="no-referrer"
-            />
-          </div>
-
-          <p className="text-[11px] text-white/50 mt-4 animate-slide-up select-none">
-            คลิกพื้นที่สีดำรอบนอกเพื่อกลับเข้าสู่หน้าหลัก
-          </p>
-        </div>
-      )}
+      {confirmDialog}
     </div>
   );
 };
