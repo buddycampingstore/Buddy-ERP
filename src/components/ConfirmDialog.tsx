@@ -15,9 +15,19 @@ interface PendingConfirm extends ConfirmOptions {
 
 export function useConfirm() {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const pendingRef = useRef<PendingConfirm | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdropPointerDownRef = useRef(false);
   const titleId = useId();
   const messageId = useId();
+
+  pendingRef.current = pending;
+
+  useEffect(() => {
+    return () => {
+      pendingRef.current?.resolve(false);
+    };
+  }, []);
 
   const confirm = useCallback((options: ConfirmOptions): Promise<boolean> => {
     return new Promise<boolean>((resolve) => {
@@ -39,10 +49,16 @@ export function useConfirm() {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (pending) {
-      if (!dialog.open) dialog.showModal();
+      // Re-calling showModal ensures ConfirmDialog sits above any open BottomSheet.
+      if (dialog.open) dialog.close();
+      dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
+
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [pending]);
 
   const confirmDialog = pending ? (
@@ -52,12 +68,19 @@ export function useConfirm() {
       aria-describedby={messageId}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         settle(false);
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) settle(false);
+      onPointerDown={(event) => {
+        backdropPointerDownRef.current = event.target === event.currentTarget;
       }}
-      className="erp m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl backdrop:bg-bark/55 backdrop:backdrop-blur-[2px]"
+      onClick={(event) => {
+        event.stopPropagation();
+        const startedOnBackdrop = backdropPointerDownRef.current;
+        backdropPointerDownRef.current = false;
+        if (startedOnBackdrop && event.target === event.currentTarget) settle(false);
+      }}
+      className="erp fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-3xl border border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl backdrop:bg-bark/55 backdrop:backdrop-blur-[2px]"
     >
       <div className="space-y-5 p-5 sm:p-6">
         <div className="flex items-start gap-3.5">

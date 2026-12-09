@@ -23,6 +23,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   children,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdropPointerDownRef = useRef(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -48,12 +49,19 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+      onPointerDown={(event) => {
+        backdropPointerDownRef.current = event.target === event.currentTarget;
       }}
-      className={`erp erp-sheet fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl open:flex backdrop:bg-bark/55 backdrop:backdrop-blur-[2px] md:inset-0 md:m-auto md:max-h-[88dvh] md:w-[calc(100%-2rem)] md:rounded-3xl ${maxWidthClass}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        const startedOnBackdrop = backdropPointerDownRef.current;
+        backdropPointerDownRef.current = false;
+        if (startedOnBackdrop && event.target === event.currentTarget) onClose();
+      }}
+      className={`erp erp-sheet fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-bark/12 bg-paper p-0 font-sans text-ink shadow-2xl open:flex backdrop:bg-bark/55 backdrop:backdrop-blur-[2px] md:inset-0 md:m-auto md:max-h-[88dvh] md:w-[calc(100%-2rem)] md:rounded-3xl md:border-b ${maxWidthClass}`}
     >
       <div className="shrink-0 border-b border-bark/10 bg-paper px-4 pt-2 pb-3.5 sm:px-6 md:pt-4">
         <div className="mb-2 flex justify-center md:hidden" aria-hidden="true">

@@ -14,7 +14,6 @@ import {
   OrderChannel,
   OrderStatus,
   Delivery,
-  DeliveryStatus,
   DeliveryType,
   OrderPageFilters
 } from '../types';
@@ -464,7 +463,6 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [editingDeliveryOrderId, setEditingDeliveryOrderId] = useState<string | null>(null);
   const [trackingNo, setTrackingNo] = useState('');
   const [pickupDate, setPickupDate] = useState('');
-  const [deliveryStatus, setDeliveryStatus] = useState<DeliveryStatus>('pending');
   const deliverySectionRef = useRef<HTMLDivElement>(null);
 
   // --- IMAGE LIGHTBOX STATE ---
@@ -520,15 +518,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [items, setItems] = useState<NewOrderItem[]>([
     { variant_id: '', qty: 1, sale_price: 0, discount: 0 }
   ]);
+  const [expandedDiscountRows, setExpandedDiscountRows] = useState<Set<number>>(() => new Set());
 
-  const numberInputValue = (value: number) => value === 0 ? '' : value;
+  const numberInputValue = (value: number) => (!Number.isFinite(value) || value === 0 ? '' : value);
 
-  const startEditDelivery = (orderId: string, presetStatus?: DeliveryStatus) => {
+  const startEditDelivery = (orderId: string) => {
     const delivery = deliveryByOrderId.get(orderId);
     setEditingDeliveryOrderId(orderId);
     setTrackingNo(delivery?.tracking || '');
     setPickupDate(delivery?.pickup_datetime || '');
-    setDeliveryStatus(presetStatus ?? delivery?.status ?? 'pending');
   };
 
   const openOrderDetail = (orderId: string) => {
@@ -538,7 +536,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const openOrderDetailForDispatch = (orderId: string) => {
     setSelectedOrderId(orderId);
-    startEditDelivery(orderId, 'dispatched');
+    startEditDelivery(orderId);
     window.setTimeout(() => {
       deliverySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 120);
@@ -549,18 +547,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setEditingDeliveryOrderId(null);
   };
 
-  const handleSaveDeliveryInfo = async (orderId: string) => {
+  const handleSaveDeliveryInfo = async (orderId: string, markDispatched = false) => {
     if (savingDelivery) return;
-    const currentStatus = deliveryByOrderId.get(orderId)?.status || 'pending';
     setSavingDelivery(true);
     try {
       await updateDelivery(orderId, {
         tracking: trackingNo.trim(),
         pickup_datetime: pickupDate,
-        ...(deliveryStatus !== currentStatus ? { status: deliveryStatus } : {})
+        ...(markDispatched ? { status: 'dispatched' as const } : {})
       });
       setEditingDeliveryOrderId(null);
-      alert('อัปเดตข้อมูลจัดส่งเรียบร้อยแล้ว');
+      alert(markDispatched ? 'บันทึกข้อมูลจัดส่งและเปลี่ยนสถานะเป็นส่งแล้วเรียบร้อย' : 'อัปเดตข้อมูลจัดส่งเรียบร้อยแล้ว');
     } catch (err: any) {
       alert(`อัปเดตข้อมูลจัดส่งไม่สำเร็จ: ${err.message || err}`);
     } finally {
@@ -629,7 +626,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const handleRemoveItemRow = (index: number) => {
     if (items.length === 1) return;
     setSubmittedWithError(false);
-    setItems(items.filter((_, i) => i !== index));
+    setItems(prev => prev.filter((_, i) => i !== index));
+    setExpandedDiscountRows(prev => {
+      const next = new Set<number>();
+      prev.forEach(rowIdx => {
+        if (rowIdx < index) next.add(rowIdx);
+        else if (rowIdx > index) next.add(rowIdx - 1);
+      });
+      return next;
+    });
   };
 
   const handleUpdateItemRow = (index: number, field: keyof NewOrderItem, value: any) => {
@@ -696,6 +701,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setShippingFee(0);
     setShippingCost(0);
     setShowCustomerForm(false);
+    setExpandedDiscountRows(new Set());
     setItems([{ variant_id: '', qty: 1, sale_price: 0, discount: 0 }]);
   };
 
@@ -735,6 +741,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setGlobalDiscount(order.discount || 0);
     setShippingFee(order.shipping_fee || 0);
     setShippingCost(order.shipping_cost || 0);
+    setExpandedDiscountRows(
+      new Set(lines.reduce<number[]>((acc, line, i) => (line.discount > 0 ? [...acc, i] : acc), []))
+    );
     setItems(lines.length > 0 ? lines : [{ variant_id: '', qty: 1, sale_price: 0, discount: 0 }]);
     setIsAdding(true);
     if (typeof document !== 'undefined') {
@@ -863,16 +872,20 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const saleOptionById = new Map(saleOptions.map(option => [option.id, option] as const));
   const requestedByVariant = new Map<string, number>();
   for (const item of items) {
-    requestedByVariant.set(item.variant_id, (requestedByVariant.get(item.variant_id) || 0) + item.qty);
+    const safeQty = Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 0;
+    requestedByVariant.set(item.variant_id, (requestedByVariant.get(item.variant_id) || 0) + safeQty);
   }
 
   // --- REAL-TIME CALCULATIONS ---
   const calculatedItems = items.map(item => {
     const variant = variantById.get(item.variant_id);
     const option = saleOptionById.get(item.variant_id);
-    const wac = variant?.current_wac || 0;
-    const itemTotal = (item.sale_price - item.discount) * item.qty;
-    const costBasisTotal = wac * item.qty;
+    const wac = Number.isFinite(variant?.current_wac) ? (variant?.current_wac || 0) : 0;
+    const safeQty = Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 0;
+    const safePrice = Number.isFinite(item.sale_price) ? item.sale_price : 0;
+    const safeDiscount = Number.isFinite(item.discount) ? item.discount : 0;
+    const itemTotal = (safePrice - safeDiscount) * safeQty;
+    const costBasisTotal = wac * safeQty;
     const profitTotal = itemTotal - costBasisTotal;
 
     return {
@@ -884,8 +897,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     };
   });
 
-  const totalSale_สด = calculatedItems.reduce((sum, item) => sum + item.itemTotal, 0) + (deliveryType === 'shipping' ? shippingFee : 0) - globalDiscount;
-  const totalCost_สด = calculatedItems.reduce((sum, item) => sum + (item.wac * item.qty), 0) + (deliveryType === 'shipping' ? shippingCost : 0);
+  const safeShippingFee = Number.isFinite(shippingFee) ? shippingFee : 0;
+  const safeShippingCost = Number.isFinite(shippingCost) ? shippingCost : 0;
+  const safeGlobalDiscount = Number.isFinite(globalDiscount) ? globalDiscount : 0;
+  const totalSale_สด = calculatedItems.reduce((sum, item) => sum + item.itemTotal, 0) + (deliveryType === 'shipping' ? safeShippingFee : 0) - safeGlobalDiscount;
+  const totalCost_สด = calculatedItems.reduce((sum, item) => sum + (item.wac * (Number.isFinite(item.qty) && item.qty > 0 ? item.qty : 0)), 0) + (deliveryType === 'shipping' ? safeShippingCost : 0);
   const totalProfit_สด = totalSale_สด - totalCost_สด;
   const formMarginPct = getProfitMarginPct(totalProfit_สด, totalSale_สด);
 
@@ -1069,8 +1085,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
       {isAdding ? (
         // ================== STATE: NEW / EDIT SALES ORDER FORM ==================
-        <form onSubmit={handleSaveOrder} noValidate className="space-y-5" id="new-order-form">
-          <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
+        <form onSubmit={handleSaveOrder} noValidate className="space-y-5 pb-24 md:pb-6" id="new-order-form">
+          <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-5 pb-4 lg:grid-cols-3">
 
             {/* Left Column: Meta info */}
             <div className="min-w-0 space-y-4 rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs sm:p-5 lg:col-span-1">
@@ -1235,10 +1251,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <span className="flex items-center gap-1.5 border-b border-bark/10 pb-2 text-xs font-bold text-copper">
                     <Truck className="size-4 text-copper" aria-hidden="true" /> รายละเอียดค่าจัดส่งพัสดุ
                   </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="space-y-3">
                     <div>
                       <label htmlFor="order-shipping-fee" className="mb-1 block text-xs font-semibold text-muted">
-                        ค่าส่งเก็บจากลูกค้า
+                        ลูกค้าจ่ายค่าส่ง (บาท)
                       </label>
                       <input
                         id="order-shipping-fee"
@@ -1246,14 +1262,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         min="0"
                         step="0.01"
                         value={numberInputValue(shippingFee)}
-                        onChange={(e) => setShippingFee(Math.max(0, parseFloat(e.target.value) || 0))}
+                        onChange={(e) => {
+                          const parsed = parseFloat(e.target.value);
+                          setShippingFee(Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+                        }}
                         className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm font-bold text-ink outline-hidden focus:border-copper tabular-nums"
                         placeholder="0"
                       />
                     </div>
                     <div>
                       <label htmlFor="order-shipping-cost" className="mb-1 block text-xs font-semibold text-muted">
-                        ต้นทุนค่าส่งจริง/ค่าแพ็ค
+                        ร้านจ่ายขนส่งจริง (บาท)
                       </label>
                       {hideFinancials ? (
                         <div className="flex min-h-11 items-center gap-1.5 rounded-xl border border-bark/15 bg-panel/70 px-3 font-mono text-sm font-bold text-muted tabular-nums">
@@ -1261,21 +1280,34 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           <span>{MASKED_AMOUNT}</span>
                         </div>
                       ) : (
-                        <input
-                          id="order-shipping-cost"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={numberInputValue(shippingCost)}
-                          onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
-                          className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm font-bold text-clay outline-hidden focus:border-copper tabular-nums"
-                          placeholder="0"
-                        />
+                        <div className="flex items-center gap-2">
+                          <input
+                            id="order-shipping-cost"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={numberInputValue(shippingCost)}
+                            onChange={(e) => {
+                              const parsed = parseFloat(e.target.value);
+                              setShippingCost(Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+                            }}
+                            className="min-h-11 min-w-0 flex-1 rounded-xl border border-bark/15 bg-paper px-3 font-mono text-sm font-bold text-clay outline-hidden focus:border-copper tabular-nums"
+                            placeholder="0"
+                          />
+                          <button
+                            type="button"
+                            disabled={shippingFee <= 0 || shippingCost === shippingFee}
+                            onClick={() => setShippingCost(shippingFee)}
+                            className="min-h-11 shrink-0 rounded-xl border border-copper/35 bg-panel px-3 text-xs font-bold text-bark transition-colors hover:bg-bark/10 disabled:opacity-45"
+                          >
+                            เท่าที่เก็บลูกค้า
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
                   <p className="text-xs leading-relaxed text-muted">
-                    ค่าส่งที่เก็บลูกค้าจะบวกเพิ่มในยอดรวม ส่วนต้นทุนค่าส่งจะนำไปหักออกจากประมาณการกำไรสุทธิ
+                    ค่าส่งที่ลูกค้าจ่ายจะบวกเพิ่มในยอดรวม ส่วนค่าขนส่งที่ร้านจ่ายจริงจะนำไปหักออกจากประมาณการกำไรสุทธิ
                   </p>
                 </div>
               )}
@@ -1334,6 +1366,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     const rowHasError = Boolean(error) || missingVariantErr || invalidNumberErr;
                     const requestedForVariant = requestedByVariant.get(item.variant_id) || 0;
                     const cannotIncrementQty = Boolean(option && requestedForVariant >= option.stock);
+                    const showItemDiscount = item.discount !== 0 || expandedDiscountRows.has(idx);
 
                     // Resolve current parent hierarchy for Brand -> Model -> Variant
                     const currentModel = variant ? modelById.get(variant.model_id) : null;
@@ -1342,13 +1375,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     const currentImage = variant?.image || currentModel?.image || '';
                     const previousItem = editingOrder?.items.find(line => line.variant_id === item.variant_id);
                     const optionName = previousItem && [previousItem.brand_name_snapshot, previousItem.model_name_snapshot, previousItem.variant_color_snapshot].filter(Boolean).join(' · ');
-                    const lineProfit = Math.round(((item.sale_price - item.discount - (variant?.current_wac || 0)) * item.qty) * 100) / 100;
+                    const lineProfit = Math.round(calculatedItems[idx].profitTotal * 100) / 100;
 
                     return (
                       <div
                         key={idx}
                         ref={(el) => { itemRowRefs.current[idx] = el; }}
-                        className={`space-y-3 rounded-2xl border p-3.5 transition-colors sm:p-4 ${
+                        className={`scroll-my-28 space-y-3 rounded-2xl border p-3.5 transition-colors sm:p-4 ${
                           rowHasError
                             ? 'border-clay bg-clay/5'
                             : 'border-bark/10 bg-cream/70'
@@ -1364,7 +1397,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                 className="size-14 cursor-zoom-in rounded-xl border border-bark/15 object-cover shadow-xs transition-transform hover:scale-105 active:scale-95 md:size-16"
                                 referrerPolicy="no-referrer"
                                 title="คลิกเพื่อขยายดูรูปภาพ"
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   setPreviewImage(currentImage);
                                   setPreviewTitle(`${currentBrand?.name || 'สินค้า'} ${currentModel?.name || ''}`.trim());
                                 }}
@@ -1396,12 +1430,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                               />
                             </div>
 
-                            <div className="col-span-2 md:col-span-4">
+                            <div className="col-span-2 md:col-span-5">
                               <label className="mb-1 block text-xs font-semibold text-muted">จำนวน</label>
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  disabled={item.qty <= 1}
+                                  disabled={!Number.isFinite(item.qty) || item.qty <= 1}
                                   aria-label={'ลดจำนวน รายการที่ ' + (idx + 1)}
                                   onClick={() => handleUpdateItemRow(idx, 'qty', Math.max(1, (Number(item.qty) || 1) - 1))}
                                   className="grid size-11 shrink-0 place-items-center rounded-xl border border-bark/15 bg-paper text-ink transition-colors hover:bg-panel disabled:opacity-35"
@@ -1413,7 +1447,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                                   min="1"
                                   aria-label={'จำนวน รายการที่ ' + (idx + 1)}
                                   value={numberInputValue(item.qty)}
-                                  onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (raw === '') {
+                                      handleUpdateItemRow(idx, 'qty', 0);
+                                      return;
+                                    }
+                                    const parsed = parseInt(raw, 10);
+                                    if (!Number.isNaN(parsed)) {
+                                      handleUpdateItemRow(idx, 'qty', Math.max(0, parsed));
+                                    }
+                                  }}
                                   className="min-h-11 min-w-0 flex-1 rounded-xl border border-bark/15 bg-paper px-2 text-center font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper tabular-nums"
                                   required
                                 />
@@ -1429,47 +1473,106 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="col-span-1 md:col-span-3">
+                            <div className="col-span-2 md:col-span-5">
                               <label className="mb-1 block text-xs font-semibold text-muted">ราคาต่อชิ้น (บาท)</label>
                               <input
                                 type="number"
                                 min="0"
                                 step="0.01"
+                                placeholder="0"
                                 aria-label={'ราคาต่อชิ้น รายการที่ ' + (idx + 1)}
-                                value={item.sale_price}
-                                onChange={(e) => handleUpdateItemRow(idx, 'sale_price', Math.max(0, parseFloat(e.target.value) || 0))}
+                                value={numberInputValue(item.sale_price)}
+                                onChange={(e) => {
+                                  const parsed = parseFloat(e.target.value);
+                                  handleUpdateItemRow(idx, 'sale_price', Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+                                }}
                                 className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-right font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper tabular-nums"
                                 required
                               />
                             </div>
 
-                            <label className="col-span-1 block text-xs font-semibold text-muted md:col-span-3">
-                              ส่วนลด/ชิ้น (บาท)
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                placeholder="0"
-                                aria-label={'ส่วนลดต่อชิ้น รายการที่ ' + (idx + 1)}
-                                value={numberInputValue(item.discount)}
-                                onChange={event => handleUpdateItemRow(idx, 'discount', Number(event.target.value))}
-                                className="mt-1 min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-right font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper tabular-nums"
-                              />
-                            </label>
-
                             {/* Trash button */}
-                            <div className="col-span-2 flex justify-end md:col-span-2">
+                            <div className="col-span-2 flex items-center justify-between gap-2 md:col-span-2 md:justify-end">
+                              {!showItemDiscount ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setExpandedDiscountRows(prev => {
+                                      const next = new Set(prev);
+                                      next.add(idx);
+                                      return next;
+                                    });
+                                  }}
+                                  className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-copper transition-colors hover:bg-panel md:hidden"
+                                >
+                                  <Percent className="size-3.5" aria-hidden="true" /> + ลดราคาชิ้นนี้
+                                </button>
+                              ) : (
+                                <span className="md:hidden" />
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
                                 disabled={items.length === 1}
-                                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-clay/25 bg-paper px-3 text-xs font-semibold text-clay transition-colors hover:bg-clay/10 disabled:opacity-35 md:w-11 md:border-transparent md:bg-transparent md:px-0"
+                                className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-clay/25 bg-paper px-3 text-xs font-semibold text-clay transition-colors hover:bg-clay/10 disabled:opacity-35 md:w-11 md:border-transparent md:bg-transparent md:px-0"
                                 title="ลบแถวสินค้า"
                               >
                                 <Trash2 className="size-4" aria-hidden="true" />
-                                <span className="md:hidden">ลบสินค้าชิ้นนี้</span>
+                                <span className="md:hidden">ลบแถวนี้</span>
                               </button>
                             </div>
+
+                            {/* Folded per-item discount row */}
+                            {showItemDiscount ? (
+                              <div className="col-span-2 flex flex-wrap items-end gap-2 rounded-xl border border-bark/10 bg-paper/80 p-2.5 md:col-span-12">
+                                <label className="min-w-0 flex-1 text-xs font-semibold text-muted">
+                                  ส่วนลด/ชิ้น (บาท)
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="0"
+                                    aria-label={'ส่วนลดต่อชิ้น รายการที่ ' + (idx + 1)}
+                                    value={numberInputValue(item.discount)}
+                                    onChange={event => {
+                                      const parsed = parseFloat(event.target.value);
+                                      handleUpdateItemRow(idx, 'discount', Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+                                    }}
+                                    className="mt-1 min-h-11 w-full rounded-xl border border-bark/15 bg-cream px-3 text-right font-mono text-sm font-semibold text-ink outline-hidden focus:border-copper focus:bg-paper tabular-nums"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleUpdateItemRow(idx, 'discount', 0);
+                                    setExpandedDiscountRows(prev => {
+                                      const next = new Set(prev);
+                                      next.delete(idx);
+                                      return next;
+                                    });
+                                  }}
+                                  className="min-h-11 shrink-0 rounded-xl border border-bark/15 bg-cream px-3 text-xs font-semibold text-muted transition-colors hover:bg-panel hover:text-ink"
+                                >
+                                  ล้างส่วนลด
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="hidden md:col-span-12 md:flex md:items-center">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setExpandedDiscountRows(prev => {
+                                      const next = new Set(prev);
+                                      next.add(idx);
+                                      return next;
+                                    });
+                                  }}
+                                  className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-copper transition-colors hover:bg-panel"
+                                >
+                                  <Percent className="size-3.5" aria-hidden="true" /> + ลดราคาชิ้นนี้
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -1481,13 +1584,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           </div>
                         )}
 
-                        {/* Detailed Stock & WAC Margin indicator */}
+                        {/* Detailed Stock & Average Cost Margin indicator */}
                         {item.variant_id && (
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bark/10 pt-2.5 text-xs text-muted">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span>สต็อกที่ใช้ได้</span>
                               <span className={`font-bold tabular-nums ${stockOnHand === 0 ? 'text-clay' : stockOnHand < item.qty ? 'text-copper' : 'text-ink'}`}>
-                                {stockOnHand.toLocaleString('th-TH')} ตัว
+                                {stockOnHand.toLocaleString('th-TH')} ชิ้น
                               </span>
                               {error && (
                                 <span className="rounded-md bg-clay/15 px-2 py-0.5 font-bold text-clay">
@@ -1499,7 +1602,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                             {variant && (
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                                 <span>
-                                  ทุนเฉลี่ย (WAC):{' '}
+                                  ต้นทุนเฉลี่ย:{' '}
                                   <strong className="font-mono text-ink">
                                     {hideFinancials ? MASKED_AMOUNT : `฿${variant.current_wac.toLocaleString()}`}
                                   </strong>
@@ -1554,7 +1657,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     min="0"
                     step="0.01"
                     value={numberInputValue(globalDiscount)}
-                    onChange={(e) => setGlobalDiscount(Math.max(0, parseFloat(e.target.value) || 0))}
+                    onChange={(e) => {
+                      const parsed = parseFloat(e.target.value);
+                      setGlobalDiscount(Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+                    }}
                     placeholder="0"
                     className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-right font-mono text-sm font-bold text-ink outline-hidden focus:border-copper sm:w-40 tabular-nums"
                   />
@@ -1671,7 +1777,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <div>
             <h2 className="text-base font-bold text-ink">ยังไม่มีสต็อกพร้อมขาย</h2>
             <p className="mt-1 text-sm text-muted">
-              รับสินค้าเข้าคลังก่อนเปิดบิลขาย เพื่อให้ระบบตัดสต็อกและคำนวณกำไรจาก WAC ได้ถูกต้อง
+              รับสินค้าเข้าคลังก่อนเปิดบิลขาย เพื่อให้ระบบตัดสต็อกและคำนวณกำไรจากต้นทุนเฉลี่ยได้ถูกต้อง
             </p>
           </div>
           <button
@@ -1799,29 +1905,24 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     }}
                     className="group cursor-pointer rounded-2xl border border-bark/10 bg-paper p-4 shadow-xs transition-all hover:border-copper/45 hover:shadow-sm"
                   >
-                    {/* Top Row: #code, warm status pill, date & channel/delivery mini-tags */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-ink tabular-nums">
-                          {order.id.replace('ord-', '#')}
+                    {/* Top Row: Customer Name + Status pill + Date */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5 text-base font-bold text-ink">
+                          <Users className="size-4 shrink-0 text-copper" aria-hidden="true" />
+                          <span className="truncate">{order.customer_name_snapshot || 'ลูกค้าทั่วไป'}</span>
                         </span>
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClassMap[order.status]}`}>
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClassMap[order.status]}`}>
                           {order.status === 'delivered' && <Check className="size-3.5 text-bark" aria-hidden="true" />}
                           {statusTextMap[order.status]}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                        <span className="tabular-nums">{order.date}</span>
-                        <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
-                          {channelTextMap[order.channel]}
-                        </span>
-                        <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
-                          {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับ'}
-                        </span>
-                      </div>
+                      <span className="shrink-0 pt-0.5 text-xs font-medium text-muted tabular-nums">
+                        {order.date}
+                      </span>
                     </div>
 
-                    {/* Middle Row: Customer name + compact 1-line item summary + tracking pill */}
+                    {/* Middle Row: Thumbnail + 1-line item summary + subtle metadata (#id, channel, delivery, tracking) */}
                     <div className="mt-3 flex items-center gap-3">
                       {firstLine?.itemImage ? (
                         <img
@@ -1836,22 +1937,27 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         </div>
                       )}
 
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-ink">
-                            <Users className="size-3.5 shrink-0 text-tan" aria-hidden="true" />
-                            <span className="truncate">{order.customer_name_snapshot || 'ลูกค้าทั่วไป'}</span>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="truncate text-sm font-medium text-ink">
+                          {itemSummaryText}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                          <span className="font-mono text-muted/85 tabular-nums">
+                            {order.id.replace('ord-', '#')}
                           </span>
-                          {delivery?.tracking && (
+                          <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
+                            {channelTextMap[order.channel]}
+                          </span>
+                          <span className="rounded-md border border-bark/10 bg-cream px-2 py-0.5 font-medium text-muted">
+                            {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับ'}
+                          </span>
+                          {delivery?.tracking?.trim() && (
                             <span className="inline-flex items-center gap-1 rounded-md border border-bark/10 bg-panel px-2 py-0.5 font-mono text-xs font-semibold text-ink tabular-nums">
                               <Truck className="size-3 text-copper" aria-hidden="true" />
-                              {delivery.tracking}
+                              {delivery.tracking.trim()}
                             </span>
                           )}
                         </div>
-                        <p className="truncate text-xs text-muted">
-                          {itemSummaryText}
-                        </p>
                       </div>
 
                       <ChevronRight
@@ -2010,7 +2116,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      startEditDelivery(selectedOrder.id, 'dispatched');
+                      startEditDelivery(selectedOrder.id);
                       window.setTimeout(() => {
                         deliverySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       }, 80);
@@ -2184,7 +2290,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           className="size-12 shrink-0 cursor-zoom-in rounded-xl border border-bark/15 object-cover transition-transform active:scale-95"
                           referrerPolicy="no-referrer"
                           title="คลิกเพื่อขยายดูรูปภาพ"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setPreviewImage(itemImage);
                             setPreviewTitle(`${displayBrandName} ${displayModelName}`);
                           }}
@@ -2212,7 +2319,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         ฿{totalFinalPrice.toLocaleString()}
                       </div>
                       <div className="text-xs text-muted">
-                        ทุน WAC: {hideFinancials ? MASKED_AMOUNT : `฿${Math.round(totalWac).toLocaleString()}`}
+                        ต้นทุนเฉลี่ย: {hideFinancials ? MASKED_AMOUNT : `฿${Math.round(totalWac).toLocaleString()}`}
                       </div>
                     </div>
                   </div>
@@ -2240,7 +2347,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
               {selectedOrder.delivery_type === 'shipping' && (selectedOrder.shipping_fee || 0) > 0 && (
                 <div className="flex items-center justify-between text-muted">
-                  <span>ค่าส่งเก็บจากลูกค้า</span>
+                  <span>ลูกค้าจ่ายค่าส่ง</span>
                   <span className="font-mono font-semibold text-ink tabular-nums">
                     +฿{(selectedOrder.shipping_fee || 0).toLocaleString()}
                   </span>
@@ -2258,14 +2365,14 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               <div className="mt-2 space-y-1.5 rounded-xl border border-bark/10 bg-panel/60 p-3 text-xs">
                 {selectedOrder.delivery_type === 'shipping' && (selectedOrder.shipping_cost || 0) > 0 && (
                   <div className="flex items-center justify-between text-muted">
-                    <span>ต้นทุนค่าจัดส่งจริง</span>
+                    <span>ร้านจ่ายขนส่งจริง</span>
                     <span className={`font-mono font-semibold tabular-nums ${hideFinancials ? 'text-muted' : 'text-clay'}`}>
                       {hideFinancials ? MASKED_AMOUNT : `-฿${(selectedOrder.shipping_cost || 0).toLocaleString()}`}
                     </span>
                   </div>
                 )}
                 <div className="flex items-center justify-between text-muted">
-                  <span>ต้นทุนสินค้ารวม (WAC)</span>
+                  <span>ต้นทุนเฉลี่ยรวม</span>
                   <span className="font-mono font-semibold text-ink tabular-nums">
                     {hideFinancials ? MASKED_AMOUNT : `฿${Math.round(selectedOrderCogs).toLocaleString()}`}
                   </span>
@@ -2340,39 +2447,53 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     </div>
                   )}
 
-                  <div>
-                    <label htmlFor="sheet-delivery-status" className="mb-1 block text-xs font-semibold text-muted">
-                      สถานะการจัดส่ง
-                    </label>
-                    <select
-                      id="sheet-delivery-status"
-                      value={deliveryStatus}
-                      onChange={(event) => setDeliveryStatus(event.target.value as DeliveryStatus)}
-                      className="min-h-11 w-full rounded-xl border border-bark/15 bg-paper px-3 text-sm font-medium text-ink outline-hidden focus:border-copper"
-                    >
-                      <option value="pending">รอดำเนินการ</option>
-                      <option value="dispatched">ส่งแล้ว / นัดแล้ว</option>
-                      <option value="delivered">สำเร็จ</option>
-                    </select>
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setEditingDeliveryOrderId(null)}
-                      className="min-h-11 rounded-xl border border-bark/15 bg-paper px-4 text-xs font-semibold text-muted hover:bg-panel hover:text-ink"
-                    >
-                      ยกเลิก
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingDelivery}
-                      onClick={() => void handleSaveDeliveryInfo(selectedOrder.id)}
-                      className="min-h-11 rounded-xl bg-copper px-5 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
-                    >
-                      {savingDelivery ? 'กำลังบันทึก...' : 'บันทึกจัดส่ง'}
-                    </button>
-                  </div>
+                  {selectedOrder.status === 'pending' || selectedOrder.status === 'confirmed' ? (
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={savingDelivery}
+                        onClick={() => void handleSaveDeliveryInfo(selectedOrder.id, true)}
+                        className="min-h-11 w-full rounded-xl bg-copper px-4 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                      >
+                        {savingDelivery ? 'กำลังบันทึก...' : 'บันทึก & เปลี่ยนเป็นส่งแล้ว'}
+                      </button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingDeliveryOrderId(null)}
+                          className="min-h-11 rounded-xl border border-bark/15 bg-paper px-3 text-xs font-semibold text-muted hover:bg-panel hover:text-ink"
+                        >
+                          ยกเลิก
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingDelivery}
+                          onClick={() => void handleSaveDeliveryInfo(selectedOrder.id, false)}
+                          className="min-h-11 rounded-xl border border-bark/15 bg-panel px-3 text-xs font-bold text-ink transition-colors hover:bg-bark/10 disabled:opacity-50"
+                        >
+                          {savingDelivery ? 'กำลังบันทึก...' : 'บันทึกข้อมูลอย่างเดียว'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDeliveryOrderId(null)}
+                        className="min-h-11 rounded-xl border border-bark/15 bg-paper px-4 text-xs font-semibold text-muted hover:bg-panel hover:text-ink"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingDelivery}
+                        onClick={() => void handleSaveDeliveryInfo(selectedOrder.id, false)}
+                        className="min-h-11 rounded-xl bg-copper px-5 text-xs font-bold text-white transition-colors hover:bg-caramel disabled:opacity-50"
+                      >
+                        {savingDelivery ? 'กำลังบันทึก...' : 'บันทึกข้อมูลจัดส่ง'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2 text-sm text-muted">
@@ -2381,13 +2502,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <span>เลขพัสดุ</span>
                       <div className="flex items-center gap-2">
                         <strong className="font-mono text-ink tabular-nums">
-                          {selectedOrderDelivery?.tracking || '-'}
+                          {selectedOrderDelivery?.tracking?.trim() || '-'}
                         </strong>
                         {selectedOrderDelivery?.tracking?.trim() && (
                           <button
                             type="button"
                             onClick={() => void handleCopyTracking(selectedOrderDelivery.tracking)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-bark/15 bg-cream px-2.5 text-xs font-semibold text-bark transition-colors hover:bg-panel"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-bark/15 bg-cream px-3 text-xs font-semibold text-bark transition-colors hover:bg-panel"
                           >
                             <Copy className="size-3.5 text-copper" aria-hidden="true" />
                             คัดลอก
@@ -2403,16 +2524,6 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       </strong>
                     </div>
                   )}
-                  <div className="flex items-center justify-between gap-2">
-                    <span>สถานะจัดส่ง</span>
-                    <strong className="text-ink">
-                      {selectedOrderDelivery?.status === 'delivered'
-                        ? 'สำเร็จ'
-                        : selectedOrderDelivery?.status === 'dispatched'
-                          ? 'ส่งแล้ว / นัดแล้ว'
-                          : 'รอดำเนินการ'}
-                    </strong>
-                  </div>
                 </div>
               )}
             </div>

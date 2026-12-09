@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowRight, CheckCircle2, Circle, LockKeyhole } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Circle, LockKeyhole } from 'lucide-react';
 import { SetupProgress, SetupStep, SetupTargetTab } from '../lib/setupProgress';
 
 interface SetupGuideProps {
@@ -21,9 +21,17 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
   onAction,
   className = ''
 }) => {
+  const [expanded, setExpanded] = useState(false);
+  const stepsListId = useId();
   const currentStep = progress.currentStep;
 
   if (!currentStep) return null;
+
+  const totalSteps = progress.steps.length;
+  const currentIndex = progress.steps.findIndex((step) => step.id === currentStep.id);
+  const stepNumber = currentIndex >= 0 ? currentIndex + 1 : 1;
+  const completedCount = progress.steps.filter((step) => step.state === 'done').length;
+  const progressPct = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0;
 
   const handlePrimaryAction = () => {
     if (onAction) {
@@ -35,63 +43,102 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
 
   return (
     <section
-      className={`space-y-4 rounded-2xl border border-bark/12 bg-paper p-4 shadow-xs md:p-5 ${className}`}
+      className={`rounded-2xl border border-bark/12 bg-paper px-4 py-3.5 shadow-xs ${className}`}
       id="setup-guide"
     >
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <h2 className="text-sm font-bold text-ink">เริ่มใช้งานตามลำดับนี้</h2>
-          <p className="mt-1 text-xs text-muted">
-            สร้างข้อมูลสินค้าให้ครบก่อนรับเข้าและเปิดบิลขาย
-          </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-bold text-ink">
+            <span className="tabular-nums">
+              เริ่มใช้งาน (ขั้นที่ {stepNumber}/{totalSteps}):
+            </span>
+            <span className="text-copper">{currentStep.label}</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="ความคืบหน้าการเริ่มใช้งาน"
+            aria-valuemin={0}
+            aria-valuemax={totalSteps}
+            aria-valuenow={completedCount}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-panel"
+          >
+            <div
+              className="h-full rounded-full bg-copper transition-[width] duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={handlePrimaryAction}
-          className="flex min-h-11 self-start items-center gap-1.5 rounded-xl bg-copper px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-bark2"
-        >
-          <span>{currentStep.ctaLabel}</span>
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </button>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            aria-controls={stepsListId}
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-bark/15 bg-cream px-3 text-xs font-semibold text-muted transition-colors hover:bg-panel hover:text-ink"
+          >
+            <span>{expanded ? 'ซ่อนขั้นตอน' : 'ดูทุกขั้นตอน'}</span>
+            {expanded ? (
+              <ChevronUp className="size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrimaryAction}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-copper px-3.5 text-xs font-bold text-white transition-colors hover:bg-bark2"
+          >
+            <span>{currentStep.ctaLabel}</span>
+            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
-        {progress.steps.map((step, index) => {
-          const isDone = step.state === 'done';
-          const isCurrent = step.state === 'current';
-          const Icon = isDone ? CheckCircle2 : isCurrent ? Circle : LockKeyhole;
+      {expanded && (
+        <ol
+          id={stepsListId}
+          className="mt-3 divide-y divide-bark/8 border-t border-bark/10 pt-2"
+        >
+          {progress.steps.map((step, index) => {
+            const isDone = step.state === 'done';
+            const isCurrent = step.state === 'current';
+            const Icon = isDone ? CheckCircle2 : isCurrent ? Circle : LockKeyhole;
+            const cleanDescription = step.description.replace(/WAC/g, 'ต้นทุนเฉลี่ย');
 
-          return (
-            <div
-              key={step.id}
-              className={`min-h-24 rounded-xl border p-3.5 text-left transition-colors ${
-                isCurrent
-                  ? 'border-copper/45 bg-panel/80'
-                  : isDone
-                    ? 'border-bark/10 bg-cream'
-                    : 'border-bark/8 bg-paper text-muted/75'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold tabular-nums text-muted">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <Icon
-                  className={`size-4 ${
-                    isDone ? 'text-moss' : isCurrent ? 'text-copper' : 'text-bark/25'
-                  }`}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-2">
-                <p className={`text-xs font-bold ${isCurrent || isDone ? 'text-ink' : 'text-muted/80'}`}>
-                  {step.label}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  {step.description}
-                </p>
+            return (
+              <li
+                key={step.id}
+                className={`flex items-start justify-between gap-3 py-2.5 first:pt-1 last:pb-0 ${
+                  isCurrent ? 'rounded-xl bg-panel/60 px-2.5 -mx-2.5' : ''
+                }`}
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <Icon
+                    className={`mt-0.5 size-4 shrink-0 ${
+                      isDone ? 'text-moss' : isCurrent ? 'text-copper' : 'text-bark/30'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p
+                      className={`text-xs font-bold ${
+                        isCurrent || isDone ? 'text-ink' : 'text-muted'
+                      }`}
+                    >
+                      <span className="mr-1.5 font-mono tabular-nums text-muted">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      {step.label}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                      {cleanDescription}
+                    </p>
+                  </div>
+                </div>
                 <span
-                  className={`mt-2.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     isCurrent
                       ? 'bg-copper text-white'
                       : isDone
@@ -101,11 +148,11 @@ export const SetupGuide: React.FC<SetupGuideProps> = ({
                 >
                   {stateLabel[step.state]}
                 </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </section>
   );
 };

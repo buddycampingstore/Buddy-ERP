@@ -9,15 +9,22 @@ interface ImageLightboxProps {
 
 export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClose }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const backdropPointerDownRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (src) {
-      if (!dialog.open) dialog.showModal();
+      // Re-calling showModal guarantees top-layer placement above any open BottomSheet.
+      if (dialog.open) dialog.close();
+      dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
+
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [src]);
 
   if (!src) return null;
@@ -28,12 +35,19 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({ src, title, onClos
       aria-label={title || 'ขยายรูปภาพ'}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+      onPointerDown={(event) => {
+        backdropPointerDownRef.current = event.target === event.currentTarget;
       }}
-      className="erp m-auto w-[calc(100%-2rem)] max-w-2xl overflow-visible bg-transparent p-0 font-sans text-paper backdrop:bg-bark/85 backdrop:backdrop-blur-xs"
+      onClick={(event) => {
+        event.stopPropagation();
+        const startedOnBackdrop = backdropPointerDownRef.current;
+        backdropPointerDownRef.current = false;
+        if (startedOnBackdrop && event.target === event.currentTarget) onClose();
+      }}
+      className="erp fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-2xl overflow-visible bg-transparent p-0 font-sans text-paper backdrop:bg-bark/85 backdrop:backdrop-blur-xs"
     >
       <div className="flex flex-col items-center">
         <div className="mb-3 flex w-full items-center justify-between gap-2 px-1">

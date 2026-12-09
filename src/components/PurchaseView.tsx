@@ -122,6 +122,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const [date, setDate] = useState(getLocalDate);
   const [shippingCost, setShippingCost] = useState<number>(0);
   const [otherCost, setOtherCost] = useState<number>(0);
+  const [showOtherCost, setShowOtherCost] = useState(false);
   const [note, setNote] = useState('');
   const [items, setItems] = useState<NewBatchItem[]>([
     { variant_id: '', qty: 1, unit_price: '' }
@@ -233,6 +234,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
         setDate(getLocalDate());
         setShippingCost(0);
         setOtherCost(0);
+        setShowOtherCost(false);
         setNote('');
         setItems([{ variant_id: '', qty: 1, unit_price: '' }]);
       }
@@ -352,9 +354,15 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     if (!selectedBatch) {
       return { totalQty: 0, itemsSum: 0, totalOverhead: 0, completeCost: 0, overheadPerUnit: 0 };
     }
-    const totalQty = selectedBatch.items.reduce((sum, i) => sum + i.qty, 0);
-    const itemsSum = selectedBatch.items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
-    const totalOverhead = selectedBatch.shipping_cost + selectedBatch.other_cost;
+    const totalQty = selectedBatch.items.reduce((sum, i) => sum + (Number.isFinite(Number(i.qty)) ? Number(i.qty) : 0), 0);
+    const itemsSum = selectedBatch.items.reduce((sum, i) => {
+      const qty = Number.isFinite(Number(i.qty)) ? Number(i.qty) : 0;
+      const price = Number.isFinite(Number(i.unit_price)) ? Number(i.unit_price) : 0;
+      return sum + qty * price;
+    }, 0);
+    const shipping = Number.isFinite(Number(selectedBatch.shipping_cost)) ? Number(selectedBatch.shipping_cost) : 0;
+    const other = Number.isFinite(Number(selectedBatch.other_cost)) ? Number(selectedBatch.other_cost) : 0;
+    const totalOverhead = shipping + other;
     const completeCost = itemsSum + totalOverhead;
     const overheadPerUnit = totalQty > 0 ? totalOverhead / totalQty : 0;
     return { totalQty, itemsSum, totalOverhead, completeCost, overheadPerUnit };
@@ -381,7 +389,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           </h1>
           <p className="text-sm text-muted mt-0.5">
             {isAdding
-              ? 'กรอกรายละเอียดล็อตและต้นทุนเพื่อคำนวณ WAC อัตโนมัติ'
+              ? 'กรอกรายละเอียดล็อตและต้นทุนเพื่อคำนวณต้นทุนเฉลี่ยอัตโนมัติ'
               : 'บันทึกรับสินค้าและตรวจสอบประวัติล็อตเข้าคลัง'}
           </p>
         </div>
@@ -419,7 +427,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 
       {isAdding ? (
         // ================== STATE: ADD BATCH FORM ==================
-        <form onSubmit={handleSaveBatch} noValidate className="space-y-5" id="purchase-form">
+        <form onSubmit={handleSaveBatch} noValidate className="space-y-5 pb-28 md:pb-6" id="purchase-form">
           <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Left column: Batch General details */}
             <div className="min-w-0 bg-paper p-5 rounded-2xl border border-bark/10 shadow-2xs space-y-4 lg:col-span-1">
@@ -444,7 +452,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+              <div className="space-y-3">
                 <div>
                   <label htmlFor="purchase-shipping" className="block text-xs font-semibold text-muted mb-1.5">
                     ค่าขนส่ง (บาท)
@@ -462,22 +470,45 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="purchase-overhead" className="block text-xs font-semibold text-muted mb-1.5">
-                    ค่าใช้จ่ายอื่น (บาท)
-                  </label>
-                  <input
-                    id="purchase-overhead"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={optionalNumberInputValue(otherCost)}
-                    onChange={(e) => setOtherCost(Math.max(0, parseFloat(e.target.value) || 0))}
-                    placeholder="0"
-                    className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink font-semibold tabular-nums"
-                  />
-                </div>
+                {showOtherCost || otherCost > 0 ? (
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label htmlFor="purchase-overhead" className="block text-xs font-semibold text-muted">
+                        ค่าใช้จ่ายอื่น (บาท)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtherCost(0);
+                          setShowOtherCost(false);
+                        }}
+                        className="min-h-11 px-3 -my-2 -mr-1.5 text-xs font-semibold text-muted hover:text-clay rounded-xl transition-colors"
+                      >
+                        ซ่อน
+                      </button>
+                    </div>
+                    <input
+                      id="purchase-overhead"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={optionalNumberInputValue(otherCost)}
+                      onChange={(e) => setOtherCost(Math.max(0, parseFloat(e.target.value) || 0))}
+                      placeholder="0"
+                      className="w-full min-h-11 text-sm px-3.5 py-2.5 bg-cream border border-bark/15 rounded-xl focus:border-copper focus:bg-paper text-ink font-semibold tabular-nums"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowOtherCost(true)}
+                    className="w-full min-h-11 px-3.5 rounded-xl border border-dashed border-copper/40 bg-panel/35 hover:bg-panel text-copper text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>เพิ่มค่าใช้จ่ายอื่น (ภาษี/จิปาถะ)</span>
+                  </button>
+                )}
               </div>
 
               <div>
@@ -503,7 +534,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span>ค่าขนส่ง + ค่าใช้จ่ายอื่น</span>
+                  <span>{otherCost > 0 ? 'ค่าขนส่ง + ค่าใช้จ่ายอื่น' : 'ค่าขนส่ง'}</span>
                   <span className="font-bold text-ink tabular-nums">
                     ฿{totalOverheadNew.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
                   </span>
@@ -562,7 +593,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                       <div
                         key={idx}
                         ref={(el) => { rowRefs.current[idx] = el; }}
-                        className={`p-3.5 md:p-4 border rounded-2xl space-y-3 transition-colors ${
+                        className={`p-3.5 md:p-4 border rounded-2xl space-y-3 transition-colors scroll-my-28 ${
                           isRowInvalid
                             ? 'bg-clay/5 border-clay'
                             : isDuplicateVariant
@@ -580,7 +611,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                         {isDuplicateVariant && (
                           <div className="flex items-start gap-2 text-xs font-medium text-amber-900 bg-amber-100/80 border border-amber-300/80 rounded-xl px-3 py-2">
                             <AlertTriangle className="size-4 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
-                            <span>เลือกสีนี้ซ้ำหลายแถว — แนะนำให้รวมจำนวนไว้ในแถวเดียวเพื่อให้พรีวิว WAC ตรงที่สุด</span>
+                            <span>เลือกสีนี้ซ้ำหลายแถว — แนะนำให้รวมจำนวนไว้ในแถวเดียวเพื่อให้พรีวิวต้นทุนเฉลี่ยตรงที่สุด</span>
                           </div>
                         )}
 
@@ -646,7 +677,17 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                   inputMode="numeric"
                                   aria-label={'จำนวน รายการที่ ' + (idx + 1)}
                                   value={optionalNumberInputValue(item.qty)}
-                                  onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (raw === '') {
+                                      handleUpdateItemRow(idx, 'qty', 0);
+                                      return;
+                                    }
+                                    const parsed = Number(raw);
+                                    if (Number.isFinite(parsed)) {
+                                      handleUpdateItemRow(idx, 'qty', Math.max(0, Math.trunc(parsed)));
+                                    }
+                                  }}
                                   className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-ink font-semibold tabular-nums text-center outline-hidden [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                   required
                                 />
@@ -673,9 +714,17 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                                 inputMode="decimal"
                                 aria-label={'ทุนต่อชิ้น รายการที่ ' + (idx + 1)}
                                 value={item.unit_price}
-                                onChange={(e) => handleUpdateItemRow(idx, 'unit_price', e.target.value === '' ? '' : Number(e.target.value))}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '') {
+                                    handleUpdateItemRow(idx, 'unit_price', '');
+                                    return;
+                                  }
+                                  const parsed = Number(raw);
+                                  handleUpdateItemRow(idx, 'unit_price', Number.isFinite(parsed) ? Math.max(0, parsed) : '');
+                                }}
                                 placeholder="0.00"
-                                className="w-full min-h-11 text-sm px-3 py-2 bg-paper border border-bark/15 rounded-xl text-ink font-semibold tabular-nums text-right focus:border-copper"
+                                className="w-full min-h-11 text-sm px-2.5 sm:px-3 py-2 bg-paper border border-bark/15 rounded-xl text-ink font-semibold tabular-nums text-right focus:border-copper"
                                 required
                               />
                             </div>
@@ -711,7 +760,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             </span>
                             <span className="text-tan" aria-hidden="true">·</span>
                             <span>
-                              WAC เดิม <strong className="text-ink">฿{preWac.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</strong>
+                              ต้นทุนเฉลี่ยเดิม <strong className="text-ink">฿{preWac.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</strong>
                             </span>
                             <span className="text-tan" aria-hidden="true">→</span>
                             <span>
@@ -870,9 +919,15 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           <div className="space-y-3">
             {filteredBatches.length > 0 ? (
               filteredBatches.map((batch) => {
-                const totalBatchQty = batch.items.reduce((sum, i) => sum + i.qty, 0);
-                const itemsSum = batch.items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
-                const completeCost = itemsSum + batch.shipping_cost + batch.other_cost;
+                const totalBatchQty = batch.items.reduce((sum, i) => sum + (Number.isFinite(Number(i.qty)) ? Number(i.qty) : 0), 0);
+                const itemsSum = batch.items.reduce((sum, i) => {
+                  const qty = Number.isFinite(Number(i.qty)) ? Number(i.qty) : 0;
+                  const price = Number.isFinite(Number(i.unit_price)) ? Number(i.unit_price) : 0;
+                  return sum + qty * price;
+                }, 0);
+                const completeCost = itemsSum
+                  + (Number.isFinite(Number(batch.shipping_cost)) ? Number(batch.shipping_cost) : 0)
+                  + (Number.isFinite(Number(batch.other_cost)) ? Number(batch.other_cost) : 0);
                 const firstItem = batch.items[0] ? resolveBatchItemDisplay(batch.items[0]) : null;
                 const extraItemsCount = Math.max(0, batch.items.length - 1);
 
@@ -899,35 +954,37 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                       )}
 
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        {/* Top metadata: batch code + date */}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-bold text-ink text-sm tabular-nums">
-                            ล็อต #{batch.id.slice(0, 5)}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums">
-                            <Calendar className="size-3.5 text-tan shrink-0" aria-hidden="true" />
+                        {/* Top metadata: date prominent, #id subtle */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="inline-flex items-center gap-1 font-bold text-ink text-sm tabular-nums">
+                            <Calendar className="size-3.5 text-copper shrink-0" aria-hidden="true" />
                             {batch.date}
+                          </span>
+                          <span className="text-xs text-muted/80 font-mono tabular-nums">
+                            #{batch.id.slice(0, 5)}
                           </span>
                         </div>
 
                         {/* Item preview summary */}
-                        {firstItem && (
-                          <p className="text-xs text-ink/85 truncate">
+                        {firstItem ? (
+                          <p className="text-sm text-ink truncate">
                             <span className="font-semibold">{firstItem.modelName}</span>
                             <span className="text-muted"> · {firstItem.variantColor}</span>
                             {extraItemsCount > 0 && (
-                              <span className="text-copper font-semibold"> +{extraItemsCount} รายการ</span>
+                              <span className="text-copper font-semibold text-xs"> +{extraItemsCount} รายการ</span>
                             )}
                           </p>
-                        )}
+                        ) : batch.note ? (
+                          <p className="text-sm text-ink truncate">{batch.note}</p>
+                        ) : null}
 
                         {/* Pills: qty badge + optional note pill */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-panel text-bark text-xs font-semibold tabular-nums">
                             รวม {totalBatchQty.toLocaleString('th-TH')} ชิ้น
                           </span>
-                          {batch.note && (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-cream border border-bark/10 text-muted text-xs truncate max-w-[13rem] sm:max-w-xs">
+                          {batch.note && firstItem && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-cream border border-bark/10 text-muted text-xs truncate max-w-[12rem] sm:max-w-xs">
                               {batch.note}
                             </span>
                           )}
@@ -970,7 +1027,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-base font-bold text-ink">ยังไม่มีประวัติรับเข้า</h3>
-                  <p className="text-sm text-muted">บันทึกรับสินค้าล็อตแรกเพื่อเพิ่มสต็อกและคำนวณ WAC</p>
+                  <p className="text-sm text-muted">บันทึกรับสินค้าล็อตแรกเพื่อเพิ่มสต็อกและคำนวณต้นทุนเฉลี่ย</p>
                 </div>
                 <button
                   type="button"
@@ -1008,10 +1065,10 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       <BottomSheet
         open={Boolean(selectedBatch)}
         onClose={() => setSelectedBatchId(null)}
-        title={selectedBatch ? `ล็อต #${selectedBatch.id.slice(0, 5)}` : 'รายละเอียดล็อตรับเข้า'}
+        title={selectedBatch ? `รับเข้าวันที่ ${selectedBatch.date}` : 'รายละเอียดล็อตรับเข้า'}
         subtitle={
           selectedBatch
-            ? `${selectedBatch.date} · รวม ${selectedBatchMetrics.totalQty.toLocaleString('th-TH')} ชิ้น (${selectedBatch.items.length} รายการ)`
+            ? `#${selectedBatch.id.slice(0, 5)} · รวม ${selectedBatchMetrics.totalQty.toLocaleString('th-TH')} ชิ้น (${selectedBatch.items.length} รายการ)`
             : undefined
         }
         headerExtra={
@@ -1106,7 +1163,8 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                         {display.image ? (
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setPreviewImage(display.image);
                               setPreviewTitle(`${display.brandName} ${display.modelName}`);
                             }}

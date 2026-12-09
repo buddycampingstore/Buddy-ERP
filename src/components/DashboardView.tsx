@@ -28,11 +28,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend
+  ResponsiveContainer
 } from 'recharts';
 
 export interface DashboardViewProps {
@@ -51,7 +47,12 @@ export interface DashboardViewProps {
   hideFinancials?: boolean;
 }
 
-const CHANNEL_COLORS = ['#9e6c3b', '#36240f', '#ac865f', '#6f5c46'];
+const CHANNEL_BAR_STYLES = [
+  { bar: 'bg-copper', dot: 'bg-copper' },
+  { bar: 'bg-bark', dot: 'bg-bark' },
+  { bar: 'bg-tan', dot: 'bg-tan' },
+  { bar: 'bg-muted', dot: 'bg-muted' }
+];
 
 const CHANNEL_LABELS: Record<OrderChannel, string> = {
   fb: 'Facebook',
@@ -91,17 +92,20 @@ const formatThaiMonth = (yearMonth: string): string => {
   return new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
 };
 
-const formatBaht = (amount: number): string =>
-  `฿${amount.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+const formatBaht = (amount: number): string => {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  return `฿${safeAmount.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+};
 
 const formatYAxisTick = (value: number | string): string => {
   const num = Number(value);
-  if (Number.isNaN(num)) return String(value);
-  if (num >= 1000000) {
+  if (!Number.isFinite(num)) return String(value);
+  const abs = Math.abs(num);
+  if (abs >= 1000000) {
     const m = num / 1000000;
     return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
   }
-  if (num >= 1000) {
+  if (abs >= 1000) {
     const k = num / 1000;
     return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
   }
@@ -116,7 +120,7 @@ interface TooltipEntry {
 const toNumericValue = (value: unknown): number => {
   const first = Array.isArray(value) ? value[0] : value;
   const num = Number(first ?? 0);
-  return Number.isNaN(num) ? 0 : num;
+  return Number.isFinite(num) ? num : 0;
 };
 
 interface SalesTooltipProps {
@@ -133,29 +137,6 @@ const SalesChartTooltip: React.FC<SalesTooltipProps> = ({ active, payload, label
       <p className="font-medium text-sand tabular-nums">{label}</p>
       <p className="mt-0.5 text-sm font-bold text-paper tabular-nums">
         ยอดขาย {formatBaht(rawValue)}
-      </p>
-    </div>
-  );
-};
-
-interface ChannelTooltipProps {
-  active?: boolean;
-  payload?: ReadonlyArray<TooltipEntry>;
-  total: number;
-}
-
-const ChannelChartTooltip: React.FC<ChannelTooltipProps> = ({ active, payload, total }) => {
-  if (!active || !payload || payload.length === 0) return null;
-  const item = payload[0];
-  const rawValue = toNumericValue(item?.value);
-  const label = item?.name != null ? String(item.name) : '';
-  const pct = total > 0 ? Math.round((rawValue / total) * 100) : 0;
-  return (
-    <div className="rounded-xl border border-bark2 bg-bark px-3 py-2 text-xs text-paper shadow-lg">
-      <p className="font-medium text-sand">{label}</p>
-      <p className="mt-0.5 text-sm font-bold text-paper tabular-nums">
-        {formatBaht(rawValue)}
-        {total > 0 && <span className="ml-1.5 text-xs font-medium text-sand">({pct}%)</span>}
       </p>
     </div>
   );
@@ -259,15 +240,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="size-7 rounded-lg erp-shimmer" />
               <div className="h-4 w-36 rounded-md erp-shimmer" />
             </div>
-            <div className="h-60 md:h-64 flex flex-col items-center justify-center gap-5">
-              <div className="size-36 rounded-full erp-shimmer flex items-center justify-center">
-                <div className="size-20 rounded-full bg-paper" />
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="h-3 w-14 rounded-full erp-shimmer" />
-                <div className="h-3 w-14 rounded-full erp-shimmer" />
-                <div className="h-3 w-12 rounded-full erp-shimmer" />
-              </div>
+            <div className="h-3.5 w-full rounded-full erp-shimmer" />
+            <div className="space-y-2.5">
+              {[0, 1, 2].map(idx => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-bark/8 bg-cream/60 px-3 py-2.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="size-2.5 rounded-full erp-shimmer" />
+                    <div className="h-3.5 w-20 rounded-md erp-shimmer" />
+                  </div>
+                  <div className="h-4 w-24 rounded-md erp-shimmer" />
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -275,22 +261,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   }
 
-  const totalStockUnits = summary.stock_qty;
-  const totalInventoryCost = summary.stock_value;
-  const monthSales = summary.month_sales;
-  const monthProfit = summary.month_profit;
+  const totalStockUnits = Number.isFinite(summary.stock_qty) ? summary.stock_qty : 0;
+  const totalInventoryCost = Number.isFinite(summary.stock_value) ? summary.stock_value : 0;
+  const monthSales = Number.isFinite(summary.month_sales) ? summary.month_sales : 0;
+  const monthProfit = Number.isFinite(summary.month_profit) ? summary.month_profit : 0;
   const recentOrders = summary.recent_orders;
   const lowStockVariants = summary.low_stock_variants;
-  const channelChartData = summary.channel_chart;
   const salesTrendData = summary.daily_sales;
-  const totalChannelSales = channelChartData.reduce((acc, item) => acc + item.value, 0);
-  const hasPendingOrders = summary.pending_orders_count > 0;
+  const channelItems = summary.channel_chart
+    .map(item => ({
+      name: item.name,
+      value: Number.isFinite(item.value) ? Math.max(0, item.value) : 0
+    }))
+    .filter(item => item.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const totalChannelSales = channelItems.reduce((acc, item) => acc + item.value, 0);
+  const pendingOrdersCount = Number.isFinite(summary.pending_orders_count)
+    ? summary.pending_orders_count
+    : 0;
+  const hasPendingOrders = pendingOrdersCount > 0;
 
   return (
     <div className="space-y-5 md:space-y-6" id="dashboard-container">
       {/* Header & Month Switcher */}
       <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between pb-3 border-b border-bark/10">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-ink tracking-tight" id="dashboard-title">
             ภาพรวมร้าน
           </h1>
@@ -300,7 +295,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-          <div className="inline-flex flex-1 md:flex-initial items-center justify-between rounded-2xl border border-bark/12 bg-paper p-1 shadow-2xs">
+          <div className="inline-flex min-w-0 flex-1 md:flex-initial items-center justify-between rounded-2xl border border-bark/12 bg-paper p-1 shadow-2xs">
             <button
               type="button"
               onClick={() => onSelectMonth(shiftYearMonth(selectedMonth, -1))}
@@ -312,7 +307,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>เดือนก่อน</span>
             </button>
 
-            <span className="min-w-20 sm:min-w-28 px-1.5 text-center text-xs sm:text-sm font-bold text-ink tabular-nums whitespace-nowrap">
+            <span className="min-w-0 flex-1 sm:flex-initial sm:min-w-28 px-1.5 text-center text-xs sm:text-sm font-bold text-ink tabular-nums truncate">
               {loadingDashboard ? 'กำลังโหลด…' : formatThaiMonth(selectedMonth)}
             </span>
 
@@ -333,7 +328,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               onClick={() => onSelectMonth(currentMonth)}
               disabled={loadingDashboard}
-              className="min-h-11 rounded-2xl border border-copper/30 bg-panel px-4 text-xs font-semibold text-bark shadow-2xs transition-colors hover:bg-sand/45 disabled:opacity-40"
+              className="min-h-11 rounded-2xl border border-copper/30 bg-panel px-4 text-xs font-semibold text-bark shadow-2xs transition-colors hover:bg-sand/45 disabled:opacity-40 whitespace-nowrap"
             >
               เดือนนี้
             </button>
@@ -346,18 +341,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onQuickCreateOrder}
-          className="min-h-12 rounded-xl bg-copper hover:bg-bark2 text-white px-3 sm:px-4 text-xs sm:text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-w-0 min-h-12 rounded-xl bg-copper hover:bg-bark2 text-white px-2.5 sm:px-4 text-xs sm:text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           <Plus className="size-4 shrink-0" aria-hidden="true" />
-          <span>สร้างออเดอร์ใหม่</span>
+          <span className="truncate">สร้างออเดอร์ใหม่</span>
         </button>
         <button
           type="button"
           onClick={onQuickCreatePurchase}
-          className="min-h-12 rounded-xl border border-bark/15 bg-paper text-bark hover:bg-panel px-3 sm:px-4 text-xs sm:text-sm font-semibold shadow-2xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-w-0 min-h-12 rounded-xl border border-bark/15 bg-paper text-bark hover:bg-panel px-2.5 sm:px-4 text-xs sm:text-sm font-semibold shadow-2xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
         >
           <Plus className="size-4 shrink-0 text-copper" aria-hidden="true" />
-          <span>รับสินค้าเข้าคลัง</span>
+          <span className="truncate">รับสินค้าเข้าคลัง</span>
         </button>
       </div>
 
@@ -378,7 +373,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       >
         {/* Card 1: Monthly Sales */}
         <div
-          className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          className="min-w-0 bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
           id="kpi-sales"
         >
           <div className="flex justify-between items-start gap-1.5">
@@ -387,11 +382,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <TrendingUp className="size-4" aria-hidden="true" />
             </div>
           </div>
-          <div>
-            <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-ink tabular-nums tracking-tight">
+          <div className="min-w-0">
+            <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-ink tabular-nums tracking-tight truncate">
               {formatBaht(monthSales)}
             </h3>
-            <p className="text-xs text-muted mt-1 tabular-nums">
+            <p className="text-xs text-muted mt-1 tabular-nums truncate">
               ออเดอร์ในรอบ {summary.month}
             </p>
           </div>
@@ -399,7 +394,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Card 2: Monthly Profit */}
         <div
-          className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          className="min-w-0 bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
           id="kpi-profit"
         >
           <div className="flex justify-between items-start gap-1.5">
@@ -420,7 +415,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             {hideFinancials ? (
               <>
                 <h3
@@ -436,13 +431,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ) : (
               <>
                 <h3
-                  className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight ${
+                  className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight truncate ${
                     monthProfit >= 0 ? 'text-[#3f6212]' : 'text-clay'
                   }`}
                 >
                   {formatBaht(monthProfit)}
                 </h3>
-                <p className="text-xs text-muted mt-1">หักต้นทุน WAC ในบิลเรียบร้อย</p>
+                <p className="text-xs text-muted mt-1">หักต้นทุนเฉลี่ยแล้ว</p>
               </>
             )}
           </div>
@@ -450,7 +445,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Card 3: Stock Value & Units */}
         <div
-          className="bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
+          className="min-w-0 bg-paper p-3.5 sm:p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between gap-3"
           id="kpi-inventory"
         >
           <div className="flex justify-between items-start gap-1.5">
@@ -459,7 +454,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Package className="size-4" aria-hidden="true" />
             </div>
           </div>
-          <div>
+          <div className="min-w-0">
             {hideFinancials ? (
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <h3
@@ -473,7 +468,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </span>
               </div>
             ) : (
-              <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-ink tabular-nums tracking-tight">
+              <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-ink tabular-nums tracking-tight truncate">
                 {formatBaht(totalInventoryCost)}
               </h3>
             )}
@@ -482,7 +477,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="font-bold text-copper text-sm tabular-nums">
                 {totalStockUnits.toLocaleString('th-TH')}
               </span>{' '}
-              ตัวในคลัง
+              ชิ้นในคลัง
             </p>
           </div>
         </div>
@@ -491,7 +486,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onOpenPendingOrders}
-          className={`group p-3.5 sm:p-4 md:p-5 rounded-2xl border shadow-2xs flex flex-col justify-between gap-3 text-left transition-colors min-h-[124px] ${
+          className={`min-w-0 group p-3.5 sm:p-4 md:p-5 rounded-2xl border shadow-2xs flex flex-col justify-between gap-3 text-left transition-colors min-h-[124px] ${
             hasPendingOrders
               ? 'bg-panel/70 border-copper/30 hover:border-copper/60 hover:bg-panel'
               : 'bg-paper border-bark/10 hover:border-copper/40 hover:bg-panel/50'
@@ -510,13 +505,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Clock className="size-4" aria-hidden="true" />
             </div>
           </div>
-          <div className="w-full">
+          <div className="w-full min-w-0">
             <h3
-              className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight ${
+              className={`text-lg sm:text-xl md:text-2xl font-bold tabular-nums tracking-tight truncate ${
                 hasPendingOrders ? 'text-copper' : 'text-ink'
               }`}
             >
-              {summary.pending_orders_count.toLocaleString('th-TH')} บิล
+              {pendingOrdersCount.toLocaleString('th-TH')} บิล
             </h3>
             <p className="text-xs text-bark mt-1 flex items-center gap-0.5 font-semibold group-hover:text-copper transition-colors">
               ดูรายการรอส่ง <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -525,7 +520,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       </div>
 
-      {/* Charts Grid */}
+      {/* Charts & Channel Breakdown Grid */}
       <div
         className={`grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 transition-opacity duration-200 ${
           loadingDashboard ? 'opacity-65' : 'opacity-100'
@@ -535,17 +530,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       >
         {/* Daily Sales Trend BarChart */}
         <div
-          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col"
+          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs lg:col-span-2 flex flex-col"
           id="chart-trend-card"
         >
           <div className="flex items-center justify-between gap-2 mb-4">
-            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-              <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2 min-w-0">
+              <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper shrink-0">
                 <TrendingUp className="size-4" aria-hidden="true" />
               </span>
-              แนวโน้มยอดขายรายวัน
+              <span className="truncate">แนวโน้มยอดขายรายวัน</span>
             </h3>
-            <span className="text-xs font-medium text-muted tabular-nums">
+            <span className="text-xs font-medium text-muted tabular-nums shrink-0">
               {formatThaiMonth(selectedMonth)}
             </span>
           </div>
@@ -606,60 +601,88 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Channel Breakdown PieChart */}
+        {/* Channel Breakdown (Compact Stacked Proportion Bar) */}
         <div
-          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col justify-between"
           id="chart-channel-card"
         >
-          <h3 className="text-sm font-bold text-ink mb-4 flex items-center gap-2">
-            <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper">
-              <ShoppingCart className="size-4" aria-hidden="true" />
-            </span>
-            สัดส่วนตามช่องทางขาย
-          </h3>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h3 className="text-sm font-bold text-ink flex items-center gap-2 min-w-0">
+                <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper shrink-0">
+                  <ShoppingCart className="size-4" aria-hidden="true" />
+                </span>
+                <span className="truncate">สัดส่วนตามช่องทางขาย</span>
+              </h3>
+              {totalChannelSales > 0 && (
+                <span className="text-xs font-semibold text-muted tabular-nums shrink-0">
+                  รวม {formatBaht(totalChannelSales)}
+                </span>
+              )}
+            </div>
 
-          <div className="h-60 md:h-64 w-full flex-1 flex items-center justify-center">
-            {channelChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={channelChartData}
-                    cx="50%"
-                    cy="46%"
-                    innerRadius={48}
-                    outerRadius={72}
-                    paddingAngle={3}
-                    dataKey="value"
-                    stroke="#fdfdfd"
-                    strokeWidth={2}
-                  >
-                    {channelChartData.map((_, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={CHANNEL_COLORS[index % CHANNEL_COLORS.length]}
+            {channelItems.length > 0 && totalChannelSales > 0 ? (
+              <div className="space-y-4">
+                {/* Stacked horizontal proportion bar */}
+                <div
+                  className="flex h-3.5 w-full overflow-hidden rounded-full bg-panel gap-0.5"
+                  role="img"
+                  aria-label={channelItems
+                    .map(item => {
+                      const pct = Math.round((item.value / totalChannelSales) * 100);
+                      return `${item.name} ${pct}% (${formatBaht(item.value)})`;
+                    })
+                    .join(', ')}
+                >
+                  {channelItems.map((item, index) => {
+                    const style = CHANNEL_BAR_STYLES[index % CHANNEL_BAR_STYLES.length];
+                    const widthPct = (item.value / totalChannelSales) * 100;
+                    const displayPct = Math.round(widthPct);
+                    return (
+                      <div
+                        key={`${item.name}-${index}`}
+                        className={`h-full first:rounded-l-full last:rounded-r-full transition-all ${style.bar}`}
+                        style={{ width: `${widthPct}%` }}
+                        title={`${item.name} ${displayPct}% (${formatBaht(item.value)})`}
                       />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    content={({ active, payload }) => (
-                      <ChannelChartTooltip
-                        active={active}
-                        payload={payload}
-                        total={totalChannelSales}
-                      />
-                    )}
-                  />
-                  <Legend
-                    verticalAlign="bottom"
-                    height={36}
-                    iconType="circle"
-                    iconSize={8}
-                    wrapperStyle={{ fontSize: '12px', color: '#6f5c46' }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+                    );
+                  })}
+                </div>
+
+                {/* Compact breakdown rows */}
+                <div className="space-y-2">
+                  {channelItems.map((item, index) => {
+                    const style = CHANNEL_BAR_STYLES[index % CHANNEL_BAR_STYLES.length];
+                    const displayPct = Math.round((item.value / totalChannelSales) * 100);
+                    return (
+                      <div
+                        key={`${item.name}-${index}`}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-bark/8 bg-cream/75 px-3 py-2.5"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`size-2.5 rounded-full shrink-0 ${style.dot}`}
+                            aria-hidden="true"
+                          />
+                          <span className="text-xs font-semibold text-ink truncate">
+                            {item.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                          <span className="rounded-full bg-panel px-2 py-0.5 text-xs font-bold text-bark">
+                            {displayPct}%
+                          </span>
+                          <span className="text-xs font-semibold text-muted">
+                            {formatBaht(item.value)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             ) : (
-              <div className="w-full h-full flex items-center justify-center rounded-xl bg-cream/80 border border-dashed border-bark/15 p-4 text-muted text-sm text-center">
+              <div className="min-h-36 flex items-center justify-center rounded-xl bg-cream/80 border border-dashed border-bark/15 p-4 text-muted text-sm text-center">
                 {setupProgress.hasSalesActivity
                   ? 'ยังไม่มีข้อมูลช่องทางขายในรอบนี้'
                   : 'ช่องทางขายจะแสดงหลังเปิดบิลแรก'}
@@ -673,20 +696,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6" id="dashboard-activity-grid">
         {/* Recent Orders */}
         <div
-          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
           id="recent-orders-card"
         >
           <div className="flex justify-between items-center gap-2 mb-3">
-            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-              <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2 min-w-0">
+              <span className="grid size-7 place-items-center rounded-lg bg-panel text-copper shrink-0">
                 <Clock className="size-4" aria-hidden="true" />
               </span>
-              ออเดอร์ล่าสุด
+              <span className="truncate">ออเดอร์ล่าสุด</span>
             </h3>
             <button
               type="button"
               onClick={() => onNavigate('orders')}
-              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-3 -mr-2 text-xs font-semibold text-copper transition-colors hover:bg-panel hover:text-bark"
+              className="min-h-11 inline-flex items-center gap-1 rounded-xl px-3 -mr-2 text-xs font-semibold text-copper transition-colors hover:bg-panel hover:text-bark shrink-0"
             >
               <span>ดูทั้งหมด</span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -700,6 +723,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {recentOrders.map(order => {
                   const statusMeta = ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
                   const channelLabel = CHANNEL_LABELS[order.channel] ?? 'อื่นๆ';
+                  const shortId = order.id.replace('ord-', '#');
                   return (
                     <button
                       key={order.id}
@@ -709,8 +733,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-copper tabular-nums">
-                            {order.id.replace('ord-', '#')}
+                          <span className="text-sm font-bold text-ink tabular-nums">
+                            {order.date}
                           </span>
                           <span
                             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${statusMeta.className}`}
@@ -718,8 +742,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             {statusMeta.label}
                           </span>
                         </div>
-                        <p className="text-xs text-muted tabular-nums truncate">
-                          {order.date} · ผ่าน {channelLabel}
+                        <p className="text-xs text-muted truncate">
+                          <span>ผ่าน {channelLabel}</span>
+                          <span className="mx-1.5 text-tan" aria-hidden="true">·</span>
+                          <span className="font-mono text-muted/75 tabular-nums">{shortId}</span>
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -738,8 +764,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <table className="w-full text-left text-xs text-muted border-collapse">
                   <thead>
                     <tr className="border-b border-bark/10 bg-panel/65 text-muted font-semibold">
-                      <th className="py-2.5 px-3 rounded-l-xl">รหัสบิล</th>
-                      <th className="py-2.5 px-3">วันที่ / ช่องทาง</th>
+                      <th className="py-2.5 px-3 rounded-l-xl">วันที่ / ช่องทาง</th>
                       <th className="py-2.5 px-3 text-right">ยอดรวม</th>
                       <th className="py-2.5 px-3 text-center rounded-r-xl">สถานะ</th>
                     </tr>
@@ -748,20 +773,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {recentOrders.map(order => {
                       const statusMeta = ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
                       const channelLabel = CHANNEL_LABELS[order.channel] ?? 'อื่นๆ';
+                      const shortId = order.id.replace('ord-', '#');
                       return (
                         <tr
                           key={order.id}
+                          tabIndex={0}
                           onClick={() => onOpenOrderById(order.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onOpenOrderById(order.id);
+                            }
+                          }}
                           className="hover:bg-panel/50 cursor-pointer transition-colors"
                           title="คลิกเพื่อดูและจัดการบิลนี้"
                         >
-                          <td className="py-3 px-3 font-mono text-xs font-bold text-copper tabular-nums whitespace-nowrap">
-                            {order.id.replace('ord-', '#')}
-                          </td>
                           <td className="py-3 px-3">
                             <div className="font-semibold text-ink tabular-nums">{order.date}</div>
-                            <div className="text-xs text-muted">
-                              ผ่าน {channelLabel}
+                            <div className="text-xs text-muted flex items-center gap-1.5 mt-0.5">
+                              <span>ผ่าน {channelLabel}</span>
+                              <span className="text-tan" aria-hidden="true">·</span>
+                              <span className="font-mono text-muted/75 tabular-nums">{shortId}</span>
                             </div>
                           </td>
                           <td className="py-3 px-3 text-right text-sm font-bold text-ink tabular-nums whitespace-nowrap">
@@ -790,18 +822,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Low Stock Alerts */}
         <div
-          className="bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
+          className="min-w-0 bg-paper p-4 md:p-5 rounded-2xl border border-bark/10 shadow-2xs flex flex-col"
           id="low-stock-card"
         >
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-              <span className="grid size-7 place-items-center rounded-lg bg-clay/12 text-clay">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2 min-w-0">
+              <span className="grid size-7 place-items-center rounded-lg bg-clay/12 text-clay shrink-0">
                 <TrendingDown className="size-4" aria-hidden="true" />
               </span>
-              แจ้งเตือนสต็อกเหลือน้อย (≤ 3 ตัว)
+              <span className="truncate">แจ้งเตือนสต็อกเหลือน้อย (≤ 3 ชิ้น)</span>
             </h3>
             {lowStockVariants.length > 0 && (
-              <span className="rounded-full bg-clay/12 px-2.5 py-0.5 text-xs font-bold text-clay tabular-nums">
+              <span className="rounded-full bg-clay/12 px-2.5 py-0.5 text-xs font-bold text-clay tabular-nums shrink-0">
                 {lowStockVariants.length} รายการ
               </span>
             )}

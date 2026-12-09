@@ -490,10 +490,10 @@ export default function App() {
       </aside>
 
       <header
-        className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-bark/10 bg-paper/95 px-3.5 py-2 backdrop-blur-md md:hidden"
+        className="sticky top-0 z-30 flex items-center justify-between gap-1.5 border-b border-bark/10 bg-paper/95 px-3 py-2 backdrop-blur-md md:hidden"
         id="mobile-header"
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <img
             src={logoImg}
             alt=""
@@ -507,7 +507,7 @@ export default function App() {
             type="button"
             onClick={toggleHideFinancials}
             aria-pressed={hideFinancials}
-            className={`flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+            className={`flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold transition-colors ${
               hideFinancials
                 ? 'bg-panel text-bark ring-1 ring-copper/45'
                 : 'text-muted hover:bg-panel hover:text-ink'
@@ -521,7 +521,7 @@ export default function App() {
             href={storefrontHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-copper transition-colors hover:bg-panel"
+            className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-copper transition-colors hover:bg-panel"
           >
             <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
             <span>หน้าร้าน</span>
