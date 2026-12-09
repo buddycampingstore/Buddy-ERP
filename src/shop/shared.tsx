@@ -38,7 +38,7 @@ export const getDynamicColorStyles = (colorName: string) => {
   return 'bg-linear-to-tr from-[#d8c7ad] to-caramel';
 };
 
-export const formatBaht = (value: number) => `฿${value.toLocaleString('th-TH', { maximumFractionDigits: 0 })}`;
+export const formatBaht = (value: number) => `฿${value.toLocaleString('th-TH', { maximumFractionDigits: 2 })}`;
 
 /* The photo shown for a colour: its own shot when it has one, else the model's.
    Variants that share a fallback resolve to the same URL by design. */

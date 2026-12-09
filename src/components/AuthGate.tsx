@@ -51,18 +51,18 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
     setAuthError(null);
     setSubmitting(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password
-    });
-
-    if (error) {
-      setAuthError(toThaiAuthError(error.message));
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) setAuthError(toThaiAuthError(error.message));
+    } catch {
+      setAuthError('เชื่อมต่อไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   if (!isSupabaseConfigured) {
@@ -95,34 +95,37 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
               <img src={logoImg} alt="Buddy ERP Logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">Buddy ERP Login</h1>
-              <p className="text-xs text-slate-500">เข้าสู่ระบบเพื่อจัดการคลังและออเดอร์ของร้าน</p>
+              <h1 className="text-xl font-bold text-slate-900">เข้าสู่ระบบ Buddy ERP</h1>
             </div>
           </div>
 
-          <div className="space-y-3">
-            <input
+          <div className="space-y-4">
+            <label className="block text-sm font-semibold text-slate-700">
+              อีเมล
+              <input
               type="email"
               required
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="Email"
-              className="w-full text-sm p-3 bg-slate-50 border border-slate-200 rounded-xl outline-hidden focus:bg-white focus:border-emerald-700"
-            />
-            <input
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-emerald-700"
+              />
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">
+              รหัสผ่าน
+              <input
               type="password"
               required
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Password"
-              className="w-full text-sm p-3 bg-slate-50 border border-slate-200 rounded-xl outline-hidden focus:bg-white focus:border-emerald-700"
-            />
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-emerald-700"
+              />
+            </label>
           </div>
 
           {authError && (
-            <p className="text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-lg p-3">{authError}</p>
+            <p role="alert" className="text-sm text-rose-800 bg-rose-50 border border-rose-100 rounded-lg p-3">{authError}</p>
           )}
 
           <button

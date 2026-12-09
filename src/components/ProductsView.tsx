@@ -50,6 +50,7 @@ interface ProductsViewProps {
   ensureArchivedProductsLoaded: (force?: boolean) => Promise<void>;
   archivedProducts: { brands: Brand[]; models: Model[]; variants: Variant[] };
   loadingArchived: boolean;
+  archivedError?: string;
 }
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
@@ -71,7 +72,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   restoreVariant,
   ensureArchivedProductsLoaded,
   archivedProducts,
-  loadingArchived
+  loadingArchived,
+  archivedError
 }) => {
   const [subTab, setSubTab] = useState<'variants' | 'brands_models'>('variants');
   const [searchQuery, setSearchQuery] = useState('');
@@ -538,8 +540,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
   const openVariantForm = (modelId = activeModels[0]?.id || '') => {
     if (!modelId) {
-      setSubTab('brands_models');
-      if (activeBrands.length === 0) openBrandForm();
+      openModelForm();
       return;
     }
     setVariantEditId(null);
@@ -572,36 +573,36 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="products-view-title">
-            ระบบจัดทำคลังและรายละเอียดสินค้า
+            สินค้าและสต็อก
           </h1>
-          <p className="text-slate-500 text-sm">กำหนดรายละเอียดแบรนด์ รุ่น สี ขนาด และดูมูลค่าเสื่อมถอยคลัง WAC</p>
+          <p className="text-slate-600 text-sm">ค้นหาสินค้า ดูจำนวนคงเหลือ และจัดการข้อมูลสินค้า</p>
         </div>
         <div className="mt-2 md:mt-0 flex flex-wrap gap-2">
-          <button
+          {activeBrands.length > 0 && <button
             onClick={openBrandForm}
-            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
+            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold min-h-11 px-3 rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> แบรนด์
-          </button>
-          <button
+            <Plus className="w-4 h-4" /> เพิ่มแบรนด์
+          </button>}
+          {activeModels.length > 0 && <button
             onClick={() => openModelForm()}
-            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
+            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold min-h-11 px-3 rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> รุ่น
-          </button>
+            <Plus className="w-4 h-4" /> เพิ่มรุ่น
+          </button>}
           <button
             onClick={() => openVariantForm()}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold py-2 px-3 rounded-xl flex items-center gap-1 shadow-sm transition-colors cursor-pointer"
+            className="bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold min-h-11 px-3 rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
             id="add-variant-btn"
           >
-            <Plus className="w-4 h-4" /> เพิ่มสินค้า/สี
+            <Plus className="w-4 h-4" /> {activeModels.length > 0 ? 'เพิ่มสีสินค้า' : activeBrands.length > 0 ? 'เพิ่มรุ่น' : 'เพิ่มแบรนด์'}
           </button>
           <button
             onClick={openArchivedPanel}
-            className="bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 text-xs font-semibold py-2 px-3 rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
+            className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-sm font-semibold min-h-11 px-3 rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
             id="view-archived-btn"
           >
-            <Archive className="w-4 h-4" /> ของที่ซ่อนไว้
+            <Archive className="w-4 h-4" /> สินค้าที่ซ่อน
           </button>
         </div>
       </div>
@@ -619,24 +620,26 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         <button
           type="button"
           onClick={() => setSubTab('variants')}
-          className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          aria-pressed={subTab === 'variants'}
+          className={`px-3 min-h-11 rounded-lg text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
             subTab === 'variants'
               ? 'bg-white text-emerald-700 shadow-xs'
               : 'text-slate-500 hover:text-slate-700'
           }`}
         >
-          <Palette className="w-3.5 h-3.5" /> คลังสี/สินค้า
+          <Palette className="w-3.5 h-3.5" /> สต็อกตามสี
         </button>
         <button
           type="button"
           onClick={() => setSubTab('brands_models')}
-          className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+          aria-pressed={subTab === 'brands_models'}
+          className={`px-3 min-h-11 rounded-lg text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
             subTab === 'brands_models'
               ? 'bg-white text-emerald-700 shadow-xs'
               : 'text-slate-500 hover:text-slate-700'
           }`}
         >
-          <BookOpen className="w-3.5 h-3.5" /> โมเดลรุ่นสินค้า
+          <BookOpen className="w-3.5 h-3.5" /> แบรนด์และรุ่น
         </button>
       </div>
 
@@ -648,7 +651,8 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             <Search className="w-5 h-5 text-slate-400" />
             <input
               type="text"
-              placeholder="ค้นหาแบรนด์, รุ่น, สินค้าย่อย หรือ รหัสสี..."
+              aria-label="ค้นหาสินค้า"
+              placeholder="ค้นหาแบรนด์ รุ่น หรือสี"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="text-sm text-slate-700 outline-hidden w-full placeholder:text-slate-400"
@@ -1038,10 +1042,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             {/* Total Global Summary */}
             <div className="bg-slate-900 text-white p-4 rounded-2xl flex flex-col sm:flex-row justify-between items-center text-xs gap-3">
               <div>
-                แสดงทั้งหมด <strong className="text-emerald-400">{filteredVariants.length}</strong> รายการสีพ่วง จากรุ่นที่กางคลัง
+                พบ <strong className="text-emerald-400">{filteredVariants.length}</strong> รายการสี
               </div>
               <div className="font-bold flex items-center gap-1">
-                <span>มูลค่าสต็อกสะสมรวมที่ค้นพบ:</span>
+                <span>มูลค่าสต็อกตามตัวกรอง</span>
                 <span className="text-emerald-400 text-sm font-mono font-extrabold">
                   ฿{filteredVariants.reduce((sum, v) => sum + (v.qty_in_stock * v.current_wac), 0).toLocaleString('th-TH', { minimumFractionDigits: 1 })}
                 </span>
@@ -1696,7 +1700,15 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
             <div className="overflow-y-auto p-4 space-y-5 grow">
               {loadingArchived ? (
-                <p className="text-center text-slate-400 text-xs py-8">กำลังโหลดของที่ซ่อนไว้...</p>
+                <p role="status" className="text-center text-slate-600 text-sm py-8">กำลังโหลดสินค้าที่ซ่อน…</p>
+              ) : archivedError ? (
+                <div className="space-y-2 rounded-lg bg-rose-50 p-4 text-sm text-rose-800">
+                  <p role="alert">โหลดสินค้าที่ซ่อนไม่สำเร็จ</p>
+                  <button type="button" onClick={() => void ensureArchivedProductsLoaded(true)}
+                    className="min-h-11 rounded-lg border border-rose-200 bg-white px-3 font-semibold">
+                    โหลดใหม่
+                  </button>
+                </div>
               ) : (
                 <>
                   {archivedProducts.brands.length === 0

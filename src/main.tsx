@@ -38,16 +38,18 @@ const renderToast = (message?: unknown, type?: ToastType) => {
     if (!container) {
       container = document.createElement('div');
       container.id = containerId;
-      container.className = 'fixed bottom-4 right-4 z-100 flex flex-col gap-2 pointer-events-none max-w-sm';
+      container.className = 'fixed inset-x-4 bottom-18 z-100 flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm md:bottom-4';
       document.body.appendChild(container);
     }
 
     const toast = document.createElement('div');
-    const baseClass = 'bg-slate-900 border border-slate-800 text-white px-4 py-3 rounded-xl shadow-lg font-medium text-xs flex items-center gap-2.5 pointer-events-auto transition-all duration-300 transform';
+    const baseClass = 'bg-slate-900 border border-slate-800 text-white px-4 py-3 rounded-xl shadow-lg font-medium text-sm flex items-center gap-2.5 transition-[opacity,transform] duration-200 motion-reduce:transition-none';
+    toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
     toast.className = `${baseClass} translate-y-2 opacity-0`;
 
     const icon = document.createElement('span');
     icon.className = `${iconClass} font-bold select-none text-sm`;
+    icon.setAttribute('aria-hidden', 'true');
     icon.textContent = iconChar;
 
     const body = document.createElement('span');

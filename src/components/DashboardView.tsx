@@ -68,9 +68,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="dashboard-title">
-            แดชบอร์ดสรุปผลการทำงาน
+            ภาพรวมร้าน
           </h1>
-          <p className="text-slate-500 text-sm">ภาพรวมข้อมูลคลังสินค้า ยอดขาย และสถานะงานประจำวัน</p>
+          <p className="text-slate-600 text-sm">ยอดขาย กำไร สต็อก และออเดอร์ที่ต้องจัดการ</p>
         </div>
         <div className="mt-2 md:mt-0 text-xs bg-emerald-50 text-emerald-800 font-mono py-1 px-3 rounded-full border border-emerald-100 self-start">
           รอบบัญชีปัจจุบัน: {summary.month}
@@ -140,12 +140,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-white p-4 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between" id="kpi-pending">
           <div className="flex justify-between items-start">
             <span className="text-slate-500 text-xs font-medium">ออเดอร์รอดำเนินการ</span>
-            <div className="p-2 bg-purple-50 rounded-lg text-purple-600">
+            <div className="p-2 bg-amber-50 rounded-lg text-amber-700">
               <Clock className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <h3 className="text-lg md:text-2xl font-bold text-purple-600">
+            <h3 className="text-lg md:text-2xl font-bold text-amber-800">
               {summary.pending_orders_count} บิล
             </h3>
             <p className="text-xs text-slate-400 mt-1">ต้องแพ็คจัดส่งหรือรอรับ</p>

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppData,
   Brand,
@@ -23,6 +23,7 @@ import {
   Variant
 } from '../types';
 import { supabase } from '../lib/supabase';
+import { getLocalYearMonth } from '../lib/finance';
 
 const BACKUP_SCHEMA_VERSION = 2;
 const GENERAL_CUSTOMER_NAME = 'ลูกค้าทั่วไป';
@@ -58,6 +59,7 @@ type DbStockSummary = {
 };
 
 type DataSlice = 'products' | 'purchase' | 'orders';
+type LoadTarget = DataSlice | 'dashboard' | 'archived';
 
 type SliceState = Record<DataSlice, boolean>;
 
@@ -78,12 +80,6 @@ const sortByDateDesc = <T extends { date: string; id: string }>(items: T[]) => {
     const dateCompare = b.date.localeCompare(a.date);
     return dateCompare !== 0 ? dateCompare : b.id.localeCompare(a.id);
   });
-};
-
-const getLocalYearMonth = (date = new Date()) => {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  return `${year}-${month}`;
 };
 
 
@@ -300,20 +296,26 @@ export const mapPurchasePagePayload = (payload: any): PaginatedPurchasePayload =
 export function useAppData() {
   const [data, setData] = useState<AppData>(EMPTY_DATA);
   const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [loadingSlices, setLoadingSlices] = useState<SliceState>(EMPTY_SLICE_STATE);
   const [loadedSlices, setLoadedSlices] = useState<SliceState>(EMPTY_SLICE_STATE);
   const [ordersTotalCount, setOrdersTotalCount] = useState(0);
   const [purchaseTotalCount, setPurchaseTotalCount] = useState(0);
   const [orderFilters, setOrderFiltersState] = useState<OrderPageFilters>({ status: 'all', search: '' });
-  const [error, setError] = useState<string | null>(null);
+  const [loadErrors, setLoadErrors] = useState<Partial<Record<LoadTarget, string>>>({});
   const [archivedProducts, setArchivedProducts] = useState<ProductsPayload>({ brands: [], models: [], variants: [] });
   const [archivedLoaded, setArchivedLoaded] = useState(false);
   const [loadingArchived, setLoadingArchived] = useState(false);
   const productsRequestRef = useRef<Promise<Required<ProductsPayload>> | null>(null);
   const customersLoadedRef = useRef(false);
-  const ordersRequestSeqRef = useRef(0);
+  const orderFiltersRef = useRef(orderFilters);
+  const requestIds = useRef<Record<LoadTarget, number>>({
+    dashboard: 0, products: 0, purchase: 0, orders: 0, archived: 0
+  });
+
+  const setLoadError = useCallback((target: LoadTarget, error?: string) => {
+    setLoadErrors(prev => ({ ...prev, [target]: error }));
+  }, []);
 
   const setSliceLoading = useCallback((slice: DataSlice, value: boolean) => {
     setLoadingSlices(prev => ({ ...prev, [slice]: value }));
@@ -378,35 +380,36 @@ export function useAppData() {
   }, []);
 
   const loadDashboard = useCallback(async (month = getLocalYearMonth()) => {
+    const requestId = ++requestIds.current.dashboard;
     setLoadingDashboard(true);
-    setLoading(true);
-    setError(null);
+    setLoadError('dashboard');
 
     try {
       const { data: summary, error } = await supabase.rpc('get_dashboard_summary', {
         p_month: month
       });
       assertNoError(error);
-      setDashboardSummary(mapDashboardSummary(summary));
+      if (requestId === requestIds.current.dashboard) setDashboardSummary(mapDashboardSummary(summary));
     } catch (err: any) {
       const message = err?.message || 'โหลดข้อมูลแดชบอร์ดจาก Supabase ไม่สำเร็จ';
-      setError(message);
+      if (requestId === requestIds.current.dashboard) setLoadError('dashboard', message);
       console.error(message, err);
     } finally {
-      setLoadingDashboard(false);
-      setLoading(false);
+      if (requestId === requestIds.current.dashboard) setLoadingDashboard(false);
     }
-  }, []);
+  }, [setLoadError]);
 
 
 
   const ensureProductsLoaded = useCallback(async (force = false) => {
     if (!force && loadedSlices.products) return;
+    const requestId = ++requestIds.current.products;
     setSliceLoading('products', true);
-    setError(null);
+    setLoadError('products');
 
     try {
       const products = await fetchProducts(force);
+      if (requestId !== requestIds.current.products) return;
       setData(prev => ({
         ...prev,
         brands: products.brands,
@@ -418,12 +421,12 @@ export function useAppData() {
       setLoadedSlices(prev => ({ ...prev, products: true }));
     } catch (err: any) {
       const message = err?.message || 'โหลดข้อมูลสินค้าไม่สำเร็จ';
-      setError(message);
+      if (requestId === requestIds.current.products) setLoadError('products', message);
       console.error(message, err);
     } finally {
-      setSliceLoading('products', false);
+      if (requestId === requestIds.current.products) setSliceLoading('products', false);
     }
-  }, [fetchProducts, loadedSlices.products, setSliceLoading]);
+  }, [fetchProducts, loadedSlices.products, setLoadError, setSliceLoading]);
 
   const fetchArchivedProducts = useCallback(async () => {
     const { data: payload, error } = await timeSupabaseCall('get_archived_products', () =>
@@ -438,74 +441,65 @@ export function useAppData() {
   // loaded lazily only when the user opens the "ของที่ซ่อนไว้" panel.
   const ensureArchivedProductsLoaded = useCallback(async (force = false) => {
     if (!force && archivedLoaded) return;
+    const requestId = ++requestIds.current.archived;
     setLoadingArchived(true);
-    setError(null);
+    setLoadError('archived');
     try {
       const archived = await fetchArchivedProducts();
+      if (requestId !== requestIds.current.archived) return;
       setArchivedProducts(archived);
       setArchivedLoaded(true);
     } catch (err: any) {
       const message = err?.message || 'โหลดข้อมูลสินค้าที่ซ่อนไม่สำเร็จ';
-      setError(message);
+      if (requestId === requestIds.current.archived) setLoadError('archived', message);
       console.error(message, err);
     } finally {
-      setLoadingArchived(false);
+      if (requestId === requestIds.current.archived) setLoadingArchived(false);
     }
-  }, [archivedLoaded, fetchArchivedProducts]);
+  }, [archivedLoaded, fetchArchivedProducts, setLoadError]);
 
-  const ensurePurchaseLoaded = useCallback(async (force = false) => {
-    if (!force && loadedSlices.purchase) return;
+  const loadPurchasePage = useCallback(async (offset = 0) => {
+    const requestId = ++requestIds.current.purchase;
     setSliceLoading('purchase', true);
-    setError(null);
+    setLoadError('purchase');
 
     try {
-      const purchasePage = await fetchPurchasePage(0);
+      const page = await fetchPurchasePage(offset);
+      if (requestId !== requestIds.current.purchase) return;
       setData(prev => ({
         ...prev,
-        purchaseBatches: purchasePage.purchase_batches,
-        stockItems: []
-      }));
-      setPurchaseTotalCount(purchasePage.total_count);
-      setLoadedSlices(prev => ({ ...prev, purchase: true }));
-    } catch (err: any) {
-      const message = err?.message || 'โหลดข้อมูลรับเข้าคลังไม่สำเร็จ';
-      setError(message);
-      console.error(message, err);
-    } finally {
-      setSliceLoading('purchase', false);
-    }
-  }, [fetchPurchasePage, loadedSlices.purchase, setSliceLoading]);
-
-  const loadMorePurchaseBatches = useCallback(async () => {
-    if (loadingSlices.purchase || data.purchaseBatches.length >= purchaseTotalCount) return;
-    setSliceLoading('purchase', true);
-    setError(null);
-
-    try {
-      const page = await fetchPurchasePage(data.purchaseBatches.length);
-      setData(prev => ({
-        ...prev,
-        purchaseBatches: mergeUniqueById(prev.purchaseBatches, page.purchase_batches)
+        purchaseBatches: offset === 0
+          ? page.purchase_batches
+          : mergeUniqueById(prev.purchaseBatches, page.purchase_batches)
       }));
       setPurchaseTotalCount(page.total_count);
       setLoadedSlices(prev => ({ ...prev, purchase: true }));
     } catch (err: any) {
-      const message = err?.message || 'โหลดประวัติรับเข้าเพิ่มเติมไม่สำเร็จ';
-      setError(message);
+      const message = err?.message || 'โหลดข้อมูลรับเข้าคลังไม่สำเร็จ';
+      if (requestId === requestIds.current.purchase) setLoadError('purchase', message);
       console.error(message, err);
     } finally {
-      setSliceLoading('purchase', false);
+      if (requestId === requestIds.current.purchase) setSliceLoading('purchase', false);
     }
-  }, [data.purchaseBatches.length, fetchPurchasePage, loadingSlices.purchase, purchaseTotalCount, setSliceLoading]);
+  }, [fetchPurchasePage, setLoadError, setSliceLoading]);
+
+  const ensurePurchaseLoaded = useCallback(async (force = false) => {
+    if (force || !loadedSlices.purchase) await loadPurchasePage();
+  }, [loadPurchasePage, loadedSlices.purchase]);
+
+  const loadMorePurchaseBatches = useCallback(async () => {
+    if (loadingSlices.purchase || data.purchaseBatches.length >= purchaseTotalCount) return;
+    await loadPurchasePage(data.purchaseBatches.length);
+  }, [data.purchaseBatches.length, loadPurchasePage, loadingSlices.purchase, purchaseTotalCount]);
 
   const loadOrdersPage = useCallback(async (
     filters: OrderPageFilters,
     offset = 0,
     mode: 'replace' | 'append' = 'replace'
   ) => {
-    const requestSeq = ++ordersRequestSeqRef.current;
+    const requestId = ++requestIds.current.orders;
     setSliceLoading('orders', true);
-    setError(null);
+    setLoadError('orders');
 
     try {
       const shouldLoadCustomers = !customersLoadedRef.current;
@@ -514,7 +508,7 @@ export function useAppData() {
         fetchOrdersPage(filters, offset)
       ]);
 
-      if (requestSeq !== ordersRequestSeqRef.current) return;
+      if (requestId !== requestIds.current.orders) return;
       if (customers) customersLoadedRef.current = true;
 
       setData(prev => ({
@@ -532,48 +526,38 @@ export function useAppData() {
         ...prev,
         orders: true
       }));
-    } finally {
-      if (requestSeq === ordersRequestSeqRef.current) {
-        setSliceLoading('orders', false);
-      }
-    }
-  }, [fetchCustomers, fetchOrdersPage, setSliceLoading]);
-
-  const ensureOrdersLoaded = useCallback(async (force = false) => {
-    if (!force && loadedSlices.orders) return;
-
-    try {
-      await loadOrdersPage(orderFilters, 0, 'replace');
     } catch (err: any) {
       const message = err?.message || 'โหลดข้อมูลออเดอร์ไม่สำเร็จ';
-      setError(message);
+      if (requestId === requestIds.current.orders) setLoadError('orders', message);
       console.error(message, err);
+    } finally {
+      if (requestId === requestIds.current.orders) setSliceLoading('orders', false);
     }
-  }, [loadOrdersPage, loadedSlices.orders, orderFilters]);
+  }, [fetchCustomers, fetchOrdersPage, setLoadError, setSliceLoading]);
+
+  const ensureOrdersLoaded = useCallback(async (force = false) => {
+    if (force || !loadedSlices.orders) await loadOrdersPage(orderFiltersRef.current);
+  }, [loadOrdersPage, loadedSlices.orders]);
 
   const loadMoreOrders = useCallback(async () => {
     if (loadingSlices.orders || data.orders.length >= ordersTotalCount) return;
 
-    try {
-      await loadOrdersPage(orderFilters, data.orders.length, 'append');
-    } catch (err: any) {
-      const message = err?.message || 'โหลดออเดอร์เพิ่มเติมไม่สำเร็จ';
-      setError(message);
-      console.error(message, err);
-    }
-  }, [data.orders.length, loadOrdersPage, loadingSlices.orders, orderFilters, ordersTotalCount]);
+    await loadOrdersPage(orderFiltersRef.current, data.orders.length, 'append');
+  }, [data.orders.length, loadOrdersPage, loadingSlices.orders, ordersTotalCount]);
 
   const setOrderFilters = useCallback((nextFilters: OrderPageFilters) => {
     const normalizedFilters: OrderPageFilters = {
       status: nextFilters.status,
       search: nextFilters.search.trim()
     };
+    const current = orderFiltersRef.current;
+    if (current.status === normalizedFilters.status && current.search === normalizedFilters.search) return;
+    orderFiltersRef.current = normalizedFilters;
     setOrderFiltersState(normalizedFilters);
-
-    if (loadedSlices.orders) {
-      void loadOrdersPage(normalizedFilters, 0, 'replace');
-    }
-  }, [loadOrdersPage, loadedSlices.orders]);
+    setData(prev => ({ ...prev, orders: [], deliveries: [] }));
+    setOrdersTotalCount(0);
+    void loadOrdersPage(normalizedFilters);
+  }, [loadOrdersPage]);
 
 
 
@@ -583,24 +567,16 @@ export function useAppData() {
     return result;
   }, [loadDashboard]);
 
-  const prefetchedRef = useRef(false);
-
-  // Memoize the prefetch targets so the effect doesn't re-run on
-  // every render.  The ensure* callbacks are stable after mount.
-  const prefetchTargets = useMemo(
-    () => [ensureProductsLoaded, ensurePurchaseLoaded, ensureOrdersLoaded],
-    [ensureProductsLoaded, ensurePurchaseLoaded, ensureOrdersLoaded]
-  );
+  const startedRef = useRef(false);
 
   useEffect(() => {
-    loadDashboard().then(() => {
-      if (!prefetchedRef.current) {
-        prefetchedRef.current = true;
-        // Fire-and-forget: preload all tabs in the background
-        void Promise.allSettled(prefetchTargets.map(fn => fn()));
-      }
-    });
-  }, [loadDashboard, prefetchTargets]);
+    if (startedRef.current) return;
+    startedRef.current = true;
+    void loadDashboard();
+    void ensureProductsLoaded();
+    void ensurePurchaseLoaded();
+    void ensureOrdersLoaded();
+  }, [loadDashboard, ensureProductsLoaded, ensurePurchaseLoaded, ensureOrdersLoaded]);
 
   const addBrand = async (name: string) => {
     const { data: created, error: insertError } = await supabase
@@ -828,22 +804,13 @@ export function useAppData() {
     });
     assertNoError(rpcError);
 
-    const [products, purchasePage] = await Promise.all([
-      fetchProducts(true),
-      fetchPurchasePage(0),
+    // The RPC has committed. Report read failures through the affected view,
+    // so the form can close and a retry only reloads data.
+    await Promise.all([
+      ensureProductsLoaded(true),
+      ensurePurchaseLoaded(true),
       loadDashboard()
     ]);
-    setData(prev => ({
-      ...prev,
-      brands: products.brands,
-      models: products.models,
-      variants: products.variants,
-      purchaseBatches: purchasePage.purchase_batches,
-      stockItems: [],
-      stockSummary: products.stock_summary
-    }));
-    setPurchaseTotalCount(purchasePage.total_count);
-    setLoadedSlices(prev => ({ ...prev, products: true, purchase: true }));
     return batchId as string | null;
   };
 
@@ -905,27 +872,11 @@ export function useAppData() {
     });
     assertNoError(rpcError);
 
-    const [products, ordersPage] = await Promise.all([
-      fetchProducts(true),
-      fetchOrdersPage(orderFilters, 0),
+    await Promise.all([
+      ensureProductsLoaded(true),
+      ensureOrdersLoaded(true),
       loadDashboard()
     ]);
-    setData(prev => ({
-      ...prev,
-      brands: products.brands,
-      models: products.models,
-      variants: products.variants,
-      orders: ordersPage.orders,
-      deliveries: ordersPage.deliveries,
-      stockItems: [],
-      stockSummary: products.stock_summary
-    }));
-    setOrdersTotalCount(ordersPage.total_count);
-    setLoadedSlices(prev => ({
-      ...prev,
-      products: true,
-      orders: true
-    }));
     return orderId as string;
   };
 
@@ -949,27 +900,11 @@ export function useAppData() {
 
     // Editing an order re-consumes stock and rewrites WAC/profit snapshots, so
     // refresh products + orders + dashboard like createOrder does.
-    const [products, ordersPage] = await Promise.all([
-      fetchProducts(true),
-      fetchOrdersPage(orderFilters, 0),
+    await Promise.all([
+      ensureProductsLoaded(true),
+      ensureOrdersLoaded(true),
       loadDashboard()
     ]);
-    setData(prev => ({
-      ...prev,
-      brands: products.brands,
-      models: products.models,
-      variants: products.variants,
-      orders: ordersPage.orders,
-      deliveries: ordersPage.deliveries,
-      stockItems: [],
-      stockSummary: products.stock_summary
-    }));
-    setOrdersTotalCount(ordersPage.total_count);
-    setLoadedSlices(prev => ({
-      ...prev,
-      products: true,
-      orders: true
-    }));
     return orderId;
   };
 
@@ -980,7 +915,7 @@ export function useAppData() {
         p_status: status
       }).then(({ error }) => assertNoError(error)),
       async () => {
-        await Promise.all([loadDashboard(), loadOrdersPage(orderFilters, 0, 'replace')]);
+        await Promise.all([loadDashboard(), ensureOrdersLoaded(true)]);
       }
     );
   };
@@ -1001,7 +936,7 @@ export function useAppData() {
         p_updates: updates
       }).then(({ error }) => assertNoError(error)),
       async () => {
-        await Promise.all([loadDashboard(), loadOrdersPage(orderFilters, 0, 'replace')]);
+        await Promise.all([loadDashboard(), ensureOrdersLoaded(true)]);
       }
     );
   };
@@ -1011,7 +946,6 @@ export function useAppData() {
   return {
     data,
     dashboardSummary,
-    loading,
     loadingDashboard,
     loadingSlices,
     loadedSlices,
@@ -1021,7 +955,7 @@ export function useAppData() {
     purchaseTotalCount,
     purchaseHasMore: data.purchaseBatches.length < purchaseTotalCount,
     pageSize: DEFAULT_PAGE_SIZE,
-    error,
+    loadErrors,
     refresh: loadDashboard,
     loadDashboard,
     ensureProductsLoaded,

@@ -66,6 +66,9 @@ export const getLocalYearMonth = (date = new Date()) => {
   return `${year}-${month}`;
 };
 
+export const getLocalDate = (date = new Date()) =>
+  `${getLocalYearMonth(date)}-${String(date.getDate()).padStart(2, '0')}`;
+
 export const filterOrdersByYearMonth = (orders: Order[], yearMonth: string) => {
   return orders.filter((order) => order.date.startsWith(yearMonth));
 };

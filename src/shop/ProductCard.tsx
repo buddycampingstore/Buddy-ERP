@@ -39,13 +39,16 @@ export const ProductCard: React.FC<{
       {/* Image — every colour's photo is stacked so switching cross-fades
           between decoded images instead of reloading one <img>. */}
       <div className="relative aspect-square bg-panel overflow-hidden">
-        {layers.length > 0 ? (
-          layers.map(url => {
+        <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+          <ImageIcon className="w-10 h-10 text-tan" />
+        </div>
+        {layers.map(url => {
             const active = url === activeImage;
             return (
               <img
                 key={url}
                 src={url}
+                onError={event => { event.currentTarget.hidden = true; }}
                 alt={active ? `${card.modelName} ${selected?.color || ''}` : ''}
                 aria-hidden={!active}
                 loading="lazy"
@@ -55,12 +58,7 @@ export const ProductCard: React.FC<{
                 } ${selectedOut ? 'grayscale-[45%]' : 'group-hover:scale-[1.04]'}`}
               />
             );
-          })
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <ImageIcon className="w-10 h-10 text-tan" />
-          </div>
-        )}
+        })}
 
         {badge && (
           <span
@@ -79,7 +77,7 @@ export const ProductCard: React.FC<{
           aria-label={isFavorite ? `เอา ${card.modelName} ออกจากรายการโปรด` : `เพิ่ม ${card.modelName} ในรายการโปรด`}
           animate={{ scale: isFavorite && !reduce ? 1.08 : 1 }}
           transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-          className={`absolute top-2.5 right-2.5 z-[3] w-9.5 h-9.5 rounded-full flex items-center justify-center border border-bark/10 bg-paper/90 backdrop-blur cursor-pointer transition-colors ${
+          className={`absolute top-2.5 right-2.5 z-[3] size-11 rounded-full flex items-center justify-center border border-bark/10 bg-paper/90 backdrop-blur cursor-pointer transition-colors ${
             isFavorite ? 'text-clay' : 'text-muted hover:text-bark'
           }`}
         >

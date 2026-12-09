@@ -4,6 +4,8 @@
  */
 
 import React, { useState } from 'react';
+import { getLocalDate } from '../lib/finance';
+import { ProductPicker, getProductOptions } from './ProductPicker';
 import {
   AppData,
   Variant,
@@ -49,7 +51,7 @@ interface PurchaseViewProps {
 interface NewBatchItem {
   variant_id: string;
   qty: number;
-  unit_price: number;
+  unit_price: number | '';
 }
 
 export const PurchaseView: React.FC<PurchaseViewProps> = ({
@@ -72,47 +74,17 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     () => new Map(data.stockSummary.map((item) => [item.variant_id, item.in_stock_qty])),
     [data.stockSummary]
   );
-  const activeBrands = React.useMemo(
-    () => data.brands.filter((brand) => brand.is_active !== false),
-    [data.brands]
+  const productOptions = React.useMemo(
+    () => getProductOptions(data),
+    [data.brands, data.models, data.variants, data.stockSummary]
   );
-  const activeModels = React.useMemo(
-    () => data.models.filter((model) => {
-      const brand = brandById.get(model.brand_id);
-      return model.is_active !== false && brand?.is_active !== false;
-    }),
-    [brandById, data.models]
-  );
-  const activeVariants = React.useMemo(
-    () => data.variants.filter((variant) => {
-      const model = modelById.get(variant.model_id);
-      const brand = model ? brandById.get(model.brand_id) : null;
-      return variant.is_active !== false && model?.is_active !== false && brand?.is_active !== false;
-    }),
-    [brandById, data.variants, modelById]
-  );
-  const activeModelsByBrand = React.useMemo(() => {
-    const grouped = new Map<string, typeof activeModels>();
-    activeModels.forEach((model) => {
-      const list = grouped.get(model.brand_id) || [];
-      list.push(model);
-      grouped.set(model.brand_id, list);
-    });
-    return grouped;
-  }, [activeModels]);
-  const activeVariantsByModel = React.useMemo(() => {
-    const grouped = new Map<string, typeof activeVariants>();
-    activeVariants.forEach((variant) => {
-      const list = grouped.get(variant.model_id) || [];
-      list.push(variant);
-      grouped.set(variant.model_id, list);
-    });
-    return grouped;
-  }, [activeVariants]);
+
   const [isAdding, setIsAdding] = useState(false);
   const [openingForm, setOpeningForm] = useState(false);
   const [pendingOpenAfterProducts, setPendingOpenAfterProducts] = useState(false);
   const [savingBatch, setSavingBatch] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const savingRef = React.useRef(false);
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
 
   // --- IMAGE LIGHTBOX STATE ---
@@ -120,15 +92,12 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const [previewTitle, setPreviewTitle] = useState<string>('');
 
   // --- FORM STATE ---
-  const [date, setDate] = useState(() => {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
-  });
+  const [date, setDate] = useState(getLocalDate);
   const [shippingCost, setShippingCost] = useState<number>(0);
   const [otherCost, setOtherCost] = useState<number>(0);
   const [note, setNote] = useState('');
   const [items, setItems] = useState<NewBatchItem[]>([
-    { variant_id: activeVariants[0]?.id || '', qty: 0, unit_price: 0 }
+    { variant_id: '', qty: 0, unit_price: '' }
   ]);
 
   const optionalNumberInputValue = (value: number) => value === 0 ? '' : value;
@@ -137,7 +106,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
   const handleAddItemRow = () => {
     setItems([
       ...items,
-      { variant_id: activeVariants[0]?.id || '', qty: 0, unit_price: 0 }
+      { variant_id: '', qty: 0, unit_price: '' }
     ]);
   };
 
@@ -162,35 +131,43 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     e.preventDefault();
     // Double-clicking on a slow connection used to create duplicate batches
     // and double-count stock/WAC — this is a money-critical form.
-    if (savingBatch) return;
-    if (items.some(item => !item.variant_id || item.qty <= 0 || item.unit_price < 0)) {
-      alert('กรุณากรอกข้อมูลรายการสินค้าให้ถูกต้อง (จำนวนต้องมากกว่า 0 และราคาต้นทุนห้ามติดลบ)');
+    if (savingRef.current) return;
+    setSaveError('');
+    if (!productsLoaded || loadingProducts) {
+      setSaveError('รอให้โหลดรายการสินค้าล่าสุดก่อนบันทึก');
+      return;
+    }
+    if (items.some(item => !item.variant_id || !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.unit_price === '' || item.unit_price < 0)) {
+      setSaveError('เลือกสินค้าและกรอกจำนวนกับต้นทุนต่อชิ้นให้ครบทุกแถว');
       return;
     }
 
+    savingRef.current = true;
     setSavingBatch(true);
     try {
-      const batchId = await addPurchaseBatch(date, shippingCost, otherCost, items, note);
+      const batchId = await addPurchaseBatch(date, shippingCost, otherCost, items.map(item => ({
+        ...item, unit_price: Number(item.unit_price)
+      })), note);
       if (batchId) {
-        alert('บันทึกการรับเข้าเสร็จสิ้น ระบบคำนวณต้นทุนเฉลี่ยเคลื่อนที่ (WAC) และสต็อกพร้อมขายเรียบร้อย!');
+        alert('บันทึกรับสินค้าเข้าคลังแล้ว');
         setIsAdding(false);
         // Reset form
-        const today = new Date().toISOString().split('T')[0];
-        setDate(today);
+        setDate(getLocalDate());
         setShippingCost(0);
         setOtherCost(0);
         setNote('');
-        setItems([{ variant_id: activeVariants[0]?.id || '', qty: 0, unit_price: 0 }]);
+        setItems([{ variant_id: '', qty: 0, unit_price: '' }]);
       }
     } catch (err: any) {
-      alert(`บันทึกรับเข้าไม่สำเร็จ: ${err.message || err}`);
+      setSaveError('บันทึกรับเข้าไม่สำเร็จ (' + (err.message || err) + ')');
     } finally {
+      savingRef.current = false;
       setSavingBatch(false);
     }
   };
 
   const handleStartAdding = async () => {
-    if (productsLoaded && activeVariants.length === 0) {
+    if (productsLoaded && productOptions.length === 0) {
       onNavigate('products');
       return;
     }
@@ -208,19 +185,19 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     }
   };
 
-  const needsCatalogSetup = productsLoaded && activeVariants.length === 0;
+  const needsCatalogSetup = productsLoaded && productOptions.length === 0;
 
   React.useEffect(() => {
     if (!pendingOpenAfterProducts || !productsLoaded || loadingProducts) return;
     setPendingOpenAfterProducts(false);
-    if (activeVariants.length > 0) {
+    if (productOptions.length > 0) {
       setIsAdding(true);
     }
-  }, [activeVariants.length, loadingProducts, pendingOpenAfterProducts, productsLoaded]);
+  }, [productOptions.length, loadingProducts, pendingOpenAfterProducts, productsLoaded]);
 
   // --- CALCULATIONS FOR PREVIEW ---
   const totalQty_ใหม่ = items.reduce((sum, i) => sum + i.qty, 0);
-  const totalItemCost_ใหม่ = items.reduce((sum, i) => sum + (i.qty * i.unit_price), 0);
+  const totalItemCost_ใหม่ = items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
   const totalOverhead_ใหม่ = shippingCost + otherCost;
   const actualOverheadPerUnit = totalQty_ใหม่ > 0 ? (totalOverhead_ใหม่ / totalQty_ใหม่) : 0;
 
@@ -230,16 +207,16 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="purchase-view-title">
-            บันทึกรับสินค้าและคำนวณ WAC อัตโนมัติ
+            {isAdding ? 'รับสินค้าเข้าคลัง' : 'รับเข้าสินค้า'}
           </h1>
-          <p className="text-slate-500 text-sm">บันทึกสินค้าเข้าคลัง ดึงค่าขนส่งและค่าโสหุ้ยมารวมเพื่อเฉลี่ยต้นทุนจริง</p>
+          <p className="text-slate-500 text-sm">บันทึกรับสินค้าและดูประวัติการรับเข้า</p>
         </div>
         <div className="mt-2 md:mt-0">
           {!isAdding ? (
             <button
               onClick={() => void handleStartAdding()}
               disabled={openingForm || loadingProducts}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold py-2.5 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold min-h-11 px-4 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
               id="start-purchase-btn"
             >
               <Plus className="w-4.5 h-4.5" />
@@ -247,12 +224,13 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 ? 'กำลังเตรียมข้อมูลสินค้า...'
                 : needsCatalogSetup
                   ? 'ไปเพิ่มสินค้า/สีก่อน'
-                  : 'บันทึกรับสินค้าล็อตใหม่'}
+                  : 'รับสินค้าเข้าคลัง'}
             </button>
           ) : (
             <button
-              onClick={() => setIsAdding(false)}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold py-2.5 px-4 rounded-xl transition-colors cursor-pointer"
+              onClick={() => { setIsAdding(false); setSaveError(''); }}
+              disabled={savingBatch}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold min-h-11 px-4 rounded-xl transition-colors cursor-pointer"
             >
               กลับไปดูประวัติรับเข้า
             </button>
@@ -263,16 +241,17 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       {isAdding ? (
         // ================== STATE: ADD BATCH FORM ==================
         <form onSubmit={handleSaveBatch} className="space-y-6 animate-fade-in" id="purchase-form">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <fieldset disabled={savingBatch} className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Left column: Batch General details */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-xs space-y-4 lg:col-span-1">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
               <h3 className="font-bold text-slate-700 text-sm pb-2 border-b border-slate-100 flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-emerald-700" /> ข้อมูลทั่วไปของล็อตสินค้า
               </h3>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">วันที่รับเข้าสินค้า</label>
+                <label htmlFor="purchase-date" className="block text-sm font-semibold text-slate-600 mb-1.5">วันที่รับเข้า</label>
                 <input
+                    id="purchase-date"
                   type="date"
                   required
                   value={date}
@@ -282,8 +261,9 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ค่าจัดส่ง / ค่าระวางขนส่ง (บาท)</label>
+                <label htmlFor="purchase-shipping" className="block text-sm font-semibold text-slate-600 mb-1.5">ค่าขนส่ง (บาท)</label>
                 <input
+                  id="purchase-shipping"
                   type="number"
                   min="0"
                   required
@@ -295,8 +275,9 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">ค่าดำเนินการอื่นๆ / ภาษีต่อล็อต (บาท)</label>
+                <label htmlFor="purchase-overhead" className="block text-sm font-semibold text-slate-600 mb-1.5">ค่าใช้จ่ายอื่น (บาท)</label>
                 <input
+                  id="purchase-overhead"
                   type="number"
                   min="0"
                   required
@@ -308,8 +289,9 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">หมายเหตุการซื้อ</label>
+                <label htmlFor="purchase-note" className="block text-sm font-semibold text-slate-600 mb-1.5">หมายเหตุ</label>
                 <textarea
+                  id="purchase-note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="เช่น สั่งโดยตรง ดำเนินการผ่านชิปปิ้งเจ้าประจำ"
@@ -321,39 +303,39 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               {/* Live Overhead Indicator */}
               <div className="bg-slate-50 p-4 rounded-xl space-y-2 border border-slate-100 text-xs text-slate-500">
                 <div className="flex justify-between">
-                  <span>จำนวนสิ่งของรับเข้าทั้งหมด:</span>
+                  <span>จำนวนที่รับเข้า</span>
                   <span className="font-bold text-slate-700 font-mono">{totalQty_ใหม่} ตัว</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>ค่าโสหุ้ยร่วมตกตัวละ:</span>
+                  <span>ค่าใช้จ่ายต่อชิ้น</span>
                   <span className="font-bold text-emerald-700 font-mono">฿{actualOverheadPerUnit.toLocaleString('th-TH', { maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
             </div>
 
             {/* Right column: Items selection & live profit preview */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-xs lg:col-span-2 flex flex-col justify-between">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs lg:col-span-2 flex flex-col justify-between">
               <div className="space-y-4">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-100">
                   <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
                     <Truck className="w-4.5 h-4.5 text-emerald-700" />
-                    รายการเก้าอี้และต้นทุนโรงงาน
+                    สินค้าและต้นทุน
                   </h3>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
                     className="text-emerald-700 hover:text-emerald-800 font-bold text-xs flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> เพิ่มแถวเก้าอี้
+                    <Plus className="w-3.5 h-3.5" /> เพิ่มสินค้า
                   </button>
                 </div>
 
                 {/* Items rows */}
-                <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                <div className="space-y-3">
 	                  {items.map((item, idx) => {
 	                    const selectedVariant = variantById.get(item.variant_id);
 	                    // Determine cost + overhead
-	                    const cost_ใหม่_ตัว = item.unit_price + actualOverheadPerUnit;
+	                    const cost_ใหม่_ตัว = Number(item.unit_price) + actualOverheadPerUnit;
 	                    const preWac = selectedVariant?.current_wac || 0;
 
 	                    // Forecast new WAC
@@ -366,33 +348,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 	                    const currentModel = selectedVariant ? modelById.get(selectedVariant.model_id) : null;
 	                    const currentBrand = currentModel ? brandById.get(currentModel.brand_id) : null;
 
-                    const activeBrandId = currentBrand?.id || '';
-                    const activeModelId = currentModel?.id || '';
-                    const activeVariantId = item.variant_id || '';
-	                    const currentImage = selectedVariant?.image || currentModel?.image || '';
-
-	                    // Filter cascading levels
-	                    const modelsForBrand = activeModelsByBrand.get(activeBrandId) || [];
-	                    const variantsForModel = activeVariantsByModel.get(activeModelId) || [];
-
-	                    // Re-routing changers
-	                    const handleBrandChange = (bId: string) => {
-	                      const brandModels = activeModelsByBrand.get(bId) || [];
-	                      const matchedModel = brandModels[0];
-	                      const modelVariants = matchedModel ? activeVariantsByModel.get(matchedModel.id) || [] : [];
-	                      const nextVariantId = modelVariants[0]?.id || '';
-	                      handleUpdateItemRow(idx, 'variant_id', nextVariantId);
-	                    };
-
-	                    const handleModelChange = (mId: string) => {
-	                      const modelVariants = activeVariantsByModel.get(mId) || [];
-	                      const nextVariantId = modelVariants[0]?.id || '';
-                      handleUpdateItemRow(idx, 'variant_id', nextVariantId);
-                    };
-
-                    const handleColorChange = (vId: string) => {
-                      handleUpdateItemRow(idx, 'variant_id', vId);
-                    };
+                    const currentImage = selectedVariant?.image || currentModel?.image || '';
 
                     return (
                       <div key={idx} className="bg-slate-50/50 p-3 md:p-3.5 border border-slate-100 rounded-xl space-y-3 relative group">
@@ -418,86 +374,43 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                             )}
                           </div>
 
-                          <div className="grow w-full grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                            {/* Sequential Choose variation cascading options */}
-                            <div className="md:col-span-7 grid grid-cols-1 md:grid-cols-3 gap-2">
-                              <div>
-                                <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">ยี่ห้อ (Brand)</label>
-                                <select
-                                  value={activeBrandId}
-                                  onChange={(e) => handleBrandChange(e.target.value)}
-                                  className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 focus:border-emerald-700"
-                                  required
-                                >
-                                  <option value="" disabled>-- เลือกยี่ห้อ --</option>
-                                  {activeBrands.map(b => (
-                                    <option key={b.id} value={b.id}>{b.name}</option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">รุ่น (Model)</label>
-                                <select
-                                  value={activeModelId}
-                                  onChange={(e) => handleModelChange(e.target.value)}
-                                  className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 disabled:opacity-50 focus:border-emerald-700"
-                                  required
-                                  disabled={!activeBrandId}
-                                >
-                                  <option value="" disabled>-- เลือกรุ่น --</option>
-                                  {modelsForBrand.map(m => (
-                                    <option key={m.id} value={m.id}>{m.name}</option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">สี (Color)</label>
-                                <select
-                                  value={activeVariantId}
-                                  onChange={(e) => handleColorChange(e.target.value)}
-                                  className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 disabled:opacity-50 focus:border-emerald-700"
-                                  required
-                                  disabled={!activeModelId}
-                                >
-                                  <option value="" disabled>-- เลือกสี --</option>
-                                  {variantsForModel.map(v => (
-                                    <option key={v.id} value={v.id}>{v.color}</option>
-                                  ))}
-                                </select>
-                              </div>
+                          <div className="grow min-w-0 grid grid-cols-2 gap-3 md:grid-cols-12 md:items-end">
+                            <div className="col-span-2 min-w-0 md:col-span-12">
+                              <ProductPicker options={productOptions} value={item.variant_id}
+                                onChange={id => handleUpdateItemRow(idx, 'variant_id', id)} />
                             </div>
 
                             {/* Order Quantity */}
-                            <div className="md:col-span-2">
-                              <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">จำนวนสั่งซื้อ (ตัว)</label>
+                            <div className="md:col-span-5">
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">จำนวน</label>
                               <input
                                 type="number"
                                 min="1"
+                                aria-label={'จำนวน รายการที่ ' + (idx + 1)}
                                 value={optionalNumberInputValue(item.qty)}
-                                onChange={(e) => handleUpdateItemRow(idx, 'qty', Math.max(0, parseInt(e.target.value) || 0))}
+                                onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
                                 className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-left md:text-center focus:border-emerald-700"
                                 required
                               />
                             </div>
 
                             {/* Factory price */}
-                            <div className="md:col-span-2">
-                              <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">ราคาทุนโรงงาน/ตัว</label>
+                            <div className="md:col-span-5">
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">ทุนต่อชิ้น (บาท)</label>
                               <input
                                 type="number"
                                 min="0"
-                                step="any"
-                                value={optionalNumberInputValue(item.unit_price)}
-                                onChange={(e) => handleUpdateItemRow(idx, 'unit_price', Math.max(0, parseFloat(e.target.value) || 0))}
+                                step="0.01"
+                                aria-label={'ทุนต่อชิ้น รายการที่ ' + (idx + 1)}
+                                value={item.unit_price}
+                                onChange={(e) => handleUpdateItemRow(idx, 'unit_price', e.target.value === '' ? '' : Number(e.target.value))}
                                 className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-right focus:border-emerald-700"
                                 required
                               />
                             </div>
 
                             {/* Delete row */}
-                            <div className="flex justify-end pt-1 md:pt-0 md:col-span-1 md:justify-center md:items-end">
+                            <div className="col-span-2 flex justify-end md:col-span-2">
                               <button
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
@@ -515,14 +428,14 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                         {/* Cost & WAC preview strip */}
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-slate-200 pt-2 text-[11px] text-slate-500">
                           <div>
-                            ต้นทุนบวกค่าส่งเสร็จสรรพ: <strong className="text-slate-800 font-mono">฿{cost_ใหม่_ตัว.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                            ต้นทุนต่อชิ้นรวมค่าใช้จ่าย: <strong className="text-slate-800 font-mono">฿{cost_ใหม่_ตัว.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                           </div>
                           <div>
                             สต็อกเดิมที่มี: <span className="font-semibold text-slate-600">{qty_เดิม_ตัว} ตัว</span>
                             <span className="text-slate-300 mx-1.5">|</span>
                             WAC เดิม: <span className="font-semibold font-mono text-slate-600">฿{preWac.toLocaleString()}</span>
                             <span className="text-slate-300 mx-1.5">➔</span>
-                            คาดเดา WAC ใหม่: <strong className="text-emerald-700 font-mono text-xs">฿{estNewWac.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                            ต้นทุนเฉลี่ยใหม่โดยประมาณ: <strong className="text-emerald-700 font-mono text-xs">฿{estNewWac.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                           </div>
                         </div>
                       </div>
@@ -535,23 +448,24 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               <div className="pt-6 border-t border-slate-100 mt-6 space-y-4">
                 <div className="flex justify-between items-center bg-emerald-50/45 p-4 rounded-xl border border-emerald-100/70">
                   <div>
-                    <h4 className="text-xs font-semibold text-slate-500">รวมราคาเก้าอี้เปล่าโรงงาน</h4>
+                    <h4 className="text-xs font-semibold text-slate-500">ค่าสินค้า</h4>
                     <span className="font-bold font-mono text-slate-800 text-sm">฿{totalItemCost_ใหม่.toLocaleString()}</span>
                   </div>
                   <div className="text-center font-bold text-slate-300 text-lg">+</div>
                   <div>
-                    <h4 className="text-xs font-semibold text-slate-500">ค่าระวางขนส่ง & ทางการอื่น</h4>
+                    <h4 className="text-xs font-semibold text-slate-500">ค่าใช้จ่ายเพิ่ม</h4>
                     <span className="font-bold font-mono text-slate-800 text-sm">฿{totalOverhead_ใหม่.toLocaleString()}</span>
                   </div>
                   <div className="text-center font-bold text-slate-300 text-lg">=</div>
                   <div className="text-right">
-                    <h4 className="text-xs text-emerald-800 font-bold subpixel-antialiased">มูลค่าสุทธิรวมทั้งสิ้น (Capital)</h4>
+                    <h4 className="text-xs text-emerald-800 font-bold subpixel-antialiased">ต้นทุนรวม</h4>
                     <span className="font-extrabold font-mono text-emerald-800 text-base md:text-xl">
                       ฿{(totalItemCost_ใหม่ + totalOverhead_ใหม่).toLocaleString()}
                     </span>
                   </div>
                 </div>
 
+                {saveError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{saveError}</p>}
                 <div className="flex justify-end gap-3 pt-2">
                   <button
                     type="button"
@@ -563,14 +477,14 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                   <button
                     type="submit"
                     disabled={savingBatch}
-                    className="px-6 py-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1"
+                    className="min-h-11 px-5 text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1"
                   >
-                    <Check className="w-4.5 h-4.5" /> {savingBatch ? 'กำลังบันทึก...' : 'ยืนยันบันทึกรับเข้าคลัง & อัปเดต WAC'}
+                    <Check className="w-4.5 h-4.5" /> {savingBatch ? 'กำลังบันทึก...' : 'บันทึกรับเข้า'}
                   </button>
                 </div>
               </div>
             </div>
-          </div>
+          </fieldset>
         </form>
       ) : needsCatalogSetup ? (
         <div className="bg-white border border-slate-100 rounded-2xl p-8 md:p-10 text-center space-y-4 animate-fade-in">
@@ -599,7 +513,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
         <div className="space-y-4 animate-fade-in" id="purchase-history">
           <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex justify-between items-center">
             <div>
-              <h3 className="font-bold text-slate-800 text-sm">ประวัติเอกสารรับสินค้า (Purchase Batches)</h3>
+              <h3 className="font-bold text-slate-800 text-sm">ประวัติรับเข้า</h3>
               <p className="text-xs text-slate-400">ประวัติการนำเข้ารับสต็อกและการตั้งบันทึกบัญชีของทางร้าน</p>
             </div>
           </div>
@@ -608,7 +522,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
 	            {data.purchaseBatches.length > 0 ? (
               data.purchaseBatches.map(batch => {
                 const totalBatchQty = batch.items.reduce((sum, i) => sum + i.qty, 0);
-                const itemsSum = batch.items.reduce((sum, i) => sum + (i.qty * i.unit_price), 0);
+                const itemsSum = batch.items.reduce((sum, i) => sum + (i.qty * Number(i.unit_price)), 0);
                 const completeCost = itemsSum + batch.shipping_cost + batch.other_cost;
                 const isExpanded = expandedBatchId === batch.id;
 
@@ -818,7 +732,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
                 );
               })
             ) : (
-              <div className="bg-white p-8 md:p-12 text-center border border-slate-150 rounded-2xl space-y-3">
+              <div className="bg-white p-8 md:p-12 text-center border border-slate-200 rounded-2xl space-y-3">
                 <Truck className="w-9 h-9 text-slate-300 mx-auto" />
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-800">ยังไม่มีประวัติรับเข้า</h3>

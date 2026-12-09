@@ -4,6 +4,8 @@
  */
 
 import React, { useState } from 'react';
+import { getLocalDate } from '../lib/finance';
+import { ProductPicker, getProductOptions, type ProductOption } from './ProductPicker';
 import {
   AppData,
   Customer,
@@ -73,6 +75,7 @@ interface OrdersViewProps {
   ordersHasMore: boolean;
   ordersTotalCount: number;
   loadingOrders: boolean;
+  ordersError: boolean;
   ensureProductsLoaded: () => Promise<void>;
   productsLoaded: boolean;
   loadingProducts: boolean;
@@ -102,6 +105,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   ordersHasMore,
   ordersTotalCount,
   loadingOrders,
+  ordersError,
   ensureProductsLoaded,
   productsLoaded,
   loadingProducts
@@ -122,48 +126,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }])),
     [data.orders]
   );
-  const stockQtyByVariantId = React.useMemo(
-    () => new Map(data.stockSummary.map((item) => [item.variant_id, item.in_stock_qty])),
-    [data.stockSummary]
-  );
 
-  const activeBrands = React.useMemo(
-    () => data.brands.filter((brand) => brand.is_active !== false),
-    [data.brands]
+  const productOptions = React.useMemo(
+    () => getProductOptions(data),
+    [data.brands, data.models, data.variants, data.stockSummary]
   );
-  const activeModels = React.useMemo(
-    () => data.models.filter((model) => {
-      const brand = brandById.get(model.brand_id);
-      return model.is_active !== false && brand?.is_active !== false;
-    }),
-    [brandById, data.models]
-  );
-  const activeVariants = React.useMemo(
-    () => data.variants.filter((variant) => {
-      const model = modelById.get(variant.model_id);
-      const brand = model ? brandById.get(model.brand_id) : null;
-      return variant.is_active !== false && model?.is_active !== false && brand?.is_active !== false;
-    }),
-    [brandById, data.variants, modelById]
-  );
-  const activeModelsByBrand = React.useMemo(() => {
-    const grouped = new Map<string, typeof activeModels>();
-    activeModels.forEach((model) => {
-      const list = grouped.get(model.brand_id) || [];
-      list.push(model);
-      grouped.set(model.brand_id, list);
-    });
-    return grouped;
-  }, [activeModels]);
-  const activeVariantsByModel = React.useMemo(() => {
-    const grouped = new Map<string, typeof activeVariants>();
-    activeVariants.forEach((variant) => {
-      const list = grouped.get(variant.model_id) || [];
-      list.push(variant);
-      grouped.set(variant.model_id, list);
-    });
-    return grouped;
-  }, [activeVariants]);
 
   const [isAdding, setIsAdding] = useState(false);
   const [openingForm, setOpeningForm] = useState(false);
@@ -195,9 +162,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   // --- NEW SALES ORDER FORM STATE ---
   const [customerId, setCustomerId] = useState('general');
-  const [date, setDate] = useState(() => {
-    return new Date().toISOString().split('T')[0];
-  });
+  const [date, setDate] = useState(getLocalDate);
   const [channel, setChannel] = useState<OrderChannel>('fb');
   const [status, setStatus] = useState<OrderStatus>('confirmed');
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('shipping');
@@ -207,9 +172,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [showCustomerForm, setShowCustomerForm] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const savingOrderRef = React.useRef(false);
   const [savingDelivery, setSavingDelivery] = useState(false);
   const [updatingStatusOrderId, setUpdatingStatusOrderId] = useState<string | null>(null);
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [editingOrder, setEditingOrder] = useState<AppData['orders'][number] | null>(null);
+  const editingOrderId = editingOrder?.id;
   const [customerDraft, setCustomerDraft] = useState<Omit<Customer, 'id'>>({
     name: '',
     phone: '',
@@ -232,12 +200,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const handleSaveDeliveryInfo = async (orderId: string) => {
     if (savingDelivery) return;
+    const currentStatus = deliveryByOrderId.get(orderId)?.status || 'pending';
     setSavingDelivery(true);
     try {
       await updateDelivery(orderId, {
         tracking: trackingNo.trim(),
         pickup_datetime: pickupDate,
-        status: deliveryStatus
+        ...(deliveryStatus !== currentStatus ? { status: deliveryStatus } : {})
       });
       setEditingDeliveryOrderId(null);
       alert('อัปเดตข้อมูลจัดส่งเรียบร้อยแล้ว');
@@ -248,8 +217,6 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
   };
 
-  // Status changes are forward-only and irreversible, so a mis-tap used to
-  // advance an order permanently with no confirmation and no feedback.
   const STATUS_LABELS: Record<OrderStatus, string> = {
     pending: 'รอโอนเงิน',
     confirmed: 'ยืนยันแล้ว',
@@ -259,7 +226,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const handleQuickStatusChange = async (orderId: string, nextStatus: OrderStatus) => {
     if (updatingStatusOrderId) return;
-    const ok = window.confirm(`เปลี่ยนสถานะออเดอร์เป็น "${STATUS_LABELS[nextStatus]}" ใช่หรือไม่? (เปลี่ยนแล้วย้อนกลับไม่ได้)`);
+    const ok = window.confirm(`เปลี่ยนสถานะออเดอร์เป็น "${STATUS_LABELS[nextStatus]}" ใช่หรือไม่?`);
     if (!ok) return;
     setUpdatingStatusOrderId(orderId);
     try {
@@ -272,21 +239,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
   };
 
-  // Set first variant as default on open
-  React.useEffect(() => {
-    if (isAdding && activeVariants.length > 0 && !items[0].variant_id) {
-      const v0 = activeVariants[0];
-      const defaultPrice = v0?.standard_sale_price ?? 0;
-      setItems([{ variant_id: v0.id, qty: 1, sale_price: defaultPrice, discount: 0 }]);
-    }
-  }, [isAdding, activeVariants, items]);
-
-  // --- FORM HANDLERS ---
   const handleAddItemRow = () => {
-    const firstId = activeVariants[0]?.id || '';
-    const v = variantById.get(firstId);
-    const defaultPrice = v?.standard_sale_price ?? 0;
-    setItems([...items, { variant_id: firstId, qty: 1, sale_price: defaultPrice, discount: 0 }]);
+    setItems(prev => [...prev, { variant_id: '', qty: 1, sale_price: 0, discount: 0 }]);
   };
 
   const handleRemoveItemRow = (index: number) => {
@@ -306,6 +260,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           const v = variantById.get(value);
           if (v && v.standard_sale_price !== undefined) {
             updated.sale_price = v.standard_sale_price;
+            if (item.variant_id !== value) updated.discount = 0;
           }
         }
         return updated;
@@ -340,18 +295,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   };
 
   const resetOrderForm = () => {
-    setEditingOrderId(null);
+    setEditingOrder(null);
+    setSaveError('');
     setCustomerId('general');
-    setDate(new Date().toISOString().split('T')[0]);
+    setDate(getLocalDate());
     setChannel('fb');
     setStatus('confirmed');
     setDeliveryType('shipping');
     setGlobalDiscount(0);
     setShippingFee(0);
     setShippingCost(0);
-    const defaultVariant = activeVariants[0];
-    const defaultPrice = defaultVariant?.standard_sale_price ?? 0;
-    setItems([{ variant_id: defaultVariant?.id || '', qty: 1, sale_price: defaultPrice, discount: 0 }]);
+    setItems([{ variant_id: '', qty: 1, sale_price: 0, discount: 0 }]);
   };
 
   const closeOrderForm = () => {
@@ -374,7 +328,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     });
     const lines = Array.from(lineMap.values());
 
-    setEditingOrderId(order.id);
+    setEditingOrder(order);
+    setSaveError('');
     setCustomerId(order.customer_id ?? 'general');
     setDate(order.date);
     setChannel(order.channel);
@@ -392,29 +347,39 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
   const handleSaveOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (savingOrder) return;
+    if (savingOrderRef.current) return;
+    setSaveError('');
     if (items.some(item => !item.variant_id)) {
-      alert('กรุณาเลือกโมเดลเก้าอี้และตัวเลือกสินค้าให้ครบทุกแถว');
+      setSaveError('เลือกสินค้าให้ครบทุกแถว');
       return;
     }
-    if (items.some(item => item.qty <= 0 || item.sale_price < 0 || item.discount < 0 || item.discount > item.sale_price)) {
-      alert('กรุณาตรวจจำนวน ราคา และส่วนลดของสินค้าแต่ละรายการ');
+    if (items.some(item => !Number.isSafeInteger(item.qty) || item.qty <= 0 || item.sale_price < 0 || item.discount < 0 || item.discount > item.sale_price)) {
+      setSaveError('ตรวจจำนวน ราคา และส่วนลดต่อชิ้นของแต่ละรายการ');
       return;
     }
 
     // A bill-level discount typo (e.g. 20000 instead of 2000) used to slip
     // through and save a negative-revenue order silently.
-    const subtotal = items.reduce((sum, item) => sum + item.qty * item.sale_price, 0)
+    const subtotal = items.reduce((sum, item) => sum + item.qty * (item.sale_price - item.discount), 0)
       + (deliveryType === 'shipping' ? shippingFee : 0);
     if (globalDiscount > subtotal) {
-      alert(`ส่วนลดท้ายบิล (฿${globalDiscount.toLocaleString()}) มากกว่ายอดรวม (฿${subtotal.toLocaleString()}) กรุณาตรวจสอบอีกครั้ง`);
+      setSaveError('ส่วนลดท้ายบิลสูงกว่ายอดรวมหลังหักส่วนลดสินค้า');
       return;
     }
-    if (items.some(item => item.sale_price === 0)) {
+    if (!productsLoaded || loadingProducts) {
+      setSaveError('รอให้โหลดสต็อกล่าสุดก่อนบันทึก');
+      return;
+    }
+    if (calculatedItems.some(item => item.error)) {
+      setSaveError('ตรวจสินค้าที่หมดสต็อกหรือมีจำนวนไม่เพียงพอ');
+      return;
+    }
+    if (items.some(item => item.sale_price - item.discount === 0)) {
       const ok = window.confirm('มีสินค้าราคา 0 บาทในบิลนี้ ต้องการบันทึกเป็นของแถมจริงหรือไม่?');
       if (!ok) return;
     }
 
+    savingOrderRef.current = true;
     setSavingOrder(true);
     try {
       const selectedCustomer = data.customers.find(customer => customer.id === customerId);
@@ -440,14 +405,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       }
       closeOrderForm();
     } catch (err: any) {
-      alert(`${editingOrderId ? 'แก้ไขออเดอร์ไม่สำเร็จ' : 'ไม่สามารถเปิดใบสั่งซื้อได้'}: ${err.message || err}`);
+      setSaveError('บันทึกออเดอร์ไม่สำเร็จ (' + (err.message || err) + ')');
     } finally {
+      savingOrderRef.current = false;
       setSavingOrder(false);
     }
   };
 
   const handleStartAdding = async () => {
-    if (productsLoaded && activeVariants.length === 0) {
+    if (productsLoaded && productOptions.length === 0) {
       onNavigate('products');
       return;
     }
@@ -472,18 +438,21 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   // When editing, the order already holds (consumed) stock. Those units read as
   // out of inventory, so add them back when checking availability — otherwise
   // keeping the same quantity would falsely flag "insufficient stock".
-  const heldByEditingOrder = React.useMemo(() => {
-    const map = new Map<string, number>();
-    if (!editingOrderId) return map;
-    const order = data.orders.find(o => o.id === editingOrderId);
-    order?.items.forEach(oi => map.set(oi.variant_id, (map.get(oi.variant_id) || 0) + 1));
-    return map;
-  }, [editingOrderId, data.orders]);
+  const saleOptions: ProductOption[] = React.useMemo(() => {
+    const held = new Map<string, number>();
+    editingOrder?.items.forEach(item => held.set(item.variant_id, (held.get(item.variant_id) || 0) + 1));
+    return productOptions.map(option => ({ ...option, stock: option.stock + (held.get(option.id) || 0) }));
+  }, [editingOrder, productOptions]);
+  const saleOptionById = new Map(saleOptions.map(option => [option.id, option] as const));
+  const requestedByVariant = new Map<string, number>();
+  for (const item of items) {
+    requestedByVariant.set(item.variant_id, (requestedByVariant.get(item.variant_id) || 0) + item.qty);
+  }
 
   // --- REAL-TIME CALCULATIONS ---
   const calculatedItems = items.map(item => {
     const variant = variantById.get(item.variant_id);
-    const stockOnHand = (stockQtyByVariantId.get(item.variant_id) || 0) + (heldByEditingOrder.get(item.variant_id) || 0);
+    const option = saleOptionById.get(item.variant_id);
     const wac = variant?.current_wac || 0;
     const itemTotal = (item.sale_price - item.discount) * item.qty;
     const costBasisTotal = wac * item.qty;
@@ -494,7 +463,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       wac,
       itemTotal,
       profitTotal,
-      error: variant ? stockOnHand < item.qty : false
+      error: Boolean(item.variant_id) && (!option || option.stock < (requestedByVariant.get(item.variant_id) || 0))
     };
   });
 
@@ -503,18 +472,18 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const totalProfit_สด = totalSale_สด - totalCost_สด;
 
   const visibleOrders = data.orders;
-  const needsCatalogSetup = productsLoaded && activeVariants.length === 0;
-  const needsStockSetup = productsLoaded && activeVariants.length > 0 && setupProgress.activeStockQty === 0;
+  const needsCatalogSetup = productsLoaded && productOptions.length === 0;
+  const needsStockSetup = productsLoaded && productOptions.length > 0 && setupProgress.activeStockQty === 0;
   const hasActiveOrderFilter = orderFilters.status !== 'all' || orderFilters.search.trim().length > 0;
 
   React.useEffect(() => {
     if (!pendingOpenAfterProducts || !productsLoaded || loadingProducts) return;
     setPendingOpenAfterProducts(false);
-    if (activeVariants.length > 0 && setupProgress.activeStockQty > 0) {
+    if (productOptions.length > 0 && setupProgress.activeStockQty > 0) {
       setIsAdding(true);
     }
   }, [
-    activeVariants.length,
+    productOptions.length,
     loadingProducts,
     pendingOpenAfterProducts,
     productsLoaded,
@@ -547,16 +516,16 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-center md:justify-between py-2 border-b border-slate-100">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight" id="orders-view-title">
-            ระบบจัดบันทึกบิลซื้อขาย (Sales Orders)
+            {isAdding ? (editingOrderId ? 'แก้ไขออเดอร์' : 'สร้างออเดอร์') : 'ออเดอร์'}
           </h1>
-          <p className="text-slate-500 text-sm">เปิดบิลออเดอร์ เช็คสต็อก ตัดคลังสแนปช็อตราคาทุน WAC เพื่อรู้กำไรทันที</p>
+          {!isAdding && <p className="text-slate-600 text-sm">ดูออเดอร์และอัปเดตการจัดส่ง</p>}
         </div>
         <div className="mt-2 md:mt-0">
           {!isAdding ? (
             <button
               onClick={() => void handleStartAdding()}
               disabled={openingForm || loadingProducts}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold py-2.5 px-4 rounded-xl flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold min-h-11 px-4 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
               id="start-order-btn"
             >
               <Plus className="w-4.5 h-4.5" />
@@ -566,14 +535,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   ? 'ไปเพิ่มสินค้า/สีก่อน'
                   : needsStockSetup
                     ? 'ไปรับสินค้าเข้าคลังก่อน'
-                    : 'เปิดบิลขายเก้าอี้ใหม่'}
+                    : 'สร้างออเดอร์'}
             </button>
           ) : (
             <button
               onClick={closeOrderForm}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold py-2.5 px-4 rounded-xl transition-colors cursor-pointer"
+              disabled={savingOrder}
+              className="bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold min-h-11 px-4 rounded-xl transition-colors cursor-pointer"
             >
-              กลับไปดูบิลขายทั้งหมด
+              กลับไปที่ออเดอร์
             </button>
           )}
         </div>
@@ -582,10 +552,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       {isAdding ? (
         // ================== STATE: NEW SALES ORDER FORM ==================
         <form onSubmit={handleSaveOrder} className="space-y-6 animate-fade-in" id="new-order-form">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <fieldset disabled={savingOrder} className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
 
             {/* Left Column: Meta info */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-xs space-y-4 lg:col-span-1">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4 lg:col-span-1">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h3 className="font-bold text-slate-700 text-sm flex items-center gap-2">
                   <ShoppingBag className="w-4.5 h-4.5 text-emerald-700" /> ข้อมูลการสั่งซื้อ
@@ -743,6 +713,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <input
                         type="number"
                         min="0"
+                        step="0.01"
                         value={numberInputValue(shippingFee)}
                         onChange={(e) => setShippingFee(Math.max(0, parseFloat(e.target.value) || 0))}
                         className="w-full text-xs p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono font-bold"
@@ -754,6 +725,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <input
                         type="number"
                         min="0"
+                        step="0.01"
                         value={numberInputValue(shippingCost)}
                         onChange={(e) => setShippingCost(Math.max(0, parseFloat(e.target.value) || 0))}
                         className="w-full text-xs p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono font-bold text-rose-600"
@@ -785,62 +757,39 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             <div className="lg:col-span-2 space-y-6">
 
               {/* Items Card list */}
-              <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-xs space-y-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-100">
                   <h3 className="font-bold text-slate-700 text-sm flex items-center gap-1.5">
                     <ShoppingBag className="w-4.5 h-4.5 text-emerald-700" />
-                    รายการสั่งเก้าอี้
+                    สินค้าในออเดอร์
                   </h3>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
                     className="text-emerald-700 hover:text-emerald-800 font-bold text-xs flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> เพิ่มแถวสินค้า
+                    <Plus className="w-3.5 h-3.5" /> เพิ่มสินค้า
                   </button>
                 </div>
 
                 {/* Rows mapped */}
-                <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                <div className="space-y-3">
                   {items.map((item, idx) => {
                     const variant = variantById.get(item.variant_id);
-                    const stockOnHand = stockQtyByVariantId.get(item.variant_id) || 0;
-                    const error = stockOnHand < item.qty;
+                    const option = saleOptionById.get(item.variant_id);
+                    const stockOnHand = option?.stock || 0;
+                    const error = calculatedItems[idx].error;
 
                     // Resolve current parent hierarchy for Brand -> Model -> Variant
                     const currentModel = variant ? modelById.get(variant.model_id) : null;
                     const currentBrand = currentModel ? brandById.get(currentModel.brand_id) : null;
 
-                    const activeBrandId = currentBrand?.id || '';
-                    const activeModelId = currentModel?.id || '';
-                    const activeVariantId = item.variant_id || '';
                     const currentImage = variant?.image || currentModel?.image || '';
-
-                    // Filter cascading levels
-                    const modelsForBrand = activeModelsByBrand.get(activeBrandId) || [];
-                    const variantsForModel = activeVariantsByModel.get(activeModelId) || [];
-
-                    // Re-routing changers
-                    const handleBrandChange = (bId: string) => {
-                      const brandModels = activeModelsByBrand.get(bId) || [];
-                      const matchedModel = brandModels[0];
-                      const modelVariants = matchedModel ? activeVariantsByModel.get(matchedModel.id) || [] : [];
-                      const nextVariantId = modelVariants[0]?.id || '';
-                      handleUpdateItemRow(idx, 'variant_id', nextVariantId);
-                    };
-
-                    const handleModelChange = (mId: string) => {
-                      const modelVariants = activeVariantsByModel.get(mId) || [];
-                      const nextVariantId = modelVariants[0]?.id || '';
-                      handleUpdateItemRow(idx, 'variant_id', nextVariantId);
-                    };
-
-                    const handleColorChange = (vId: string) => {
-                      handleUpdateItemRow(idx, 'variant_id', vId);
-                    };
+                    const previousItem = editingOrder?.items.find(line => line.variant_id === item.variant_id);
+                    const optionName = previousItem && [previousItem.brand_name_snapshot, previousItem.model_name_snapshot, previousItem.variant_color_snapshot].filter(Boolean).join(' · ');
 
                     return (
-                      <div key={idx} className={`p-3 md:p-4 border rounded-xl space-y-3 relative group transition-all ${error ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50/50 border-slate-100'}`}>
+                      <div key={idx} className={`p-3 md:p-4 border rounded-xl space-y-3 relative group transition-colors ${error ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50/50 border-slate-100'}`}>
                         <div className="flex flex-col md:flex-row md:items-end gap-3.5">
                           {/* Image Thumbnail Selection Preview */}
                           <div className="shrink-0 flex items-center justify-center" id={`order-row-image-container-${idx}`}>
@@ -863,78 +812,35 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                             )}
                           </div>
 
-                          <div className="grow w-full flex flex-col gap-3 md:grid md:grid-cols-12 md:gap-3 md:items-end">
+                          <div className="grow min-w-0 grid grid-cols-2 gap-3 md:grid-cols-12 md:items-end">
 
-                            {/* Sequential Choose variation cascading options */}
-                            <div className="md:col-span-6 grid grid-cols-1 md:grid-cols-3 gap-2">
-                              <div>
-                                <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">ยี่ห้อ (Brand)</label>
-                                <select
-                                  value={activeBrandId}
-                                  onChange={(e) => handleBrandChange(e.target.value)}
-                                  className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 focus:border-emerald-700"
-                                  required
-                                >
-                                  <option value="" disabled>-- เลือกยี่ห้อ --</option>
-                                  {activeBrands.map(b => (
-                                    <option key={b.id} value={b.id}>{b.name}</option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">รุ่น (Model)</label>
-                                <select
-                                  value={activeModelId}
-                                  onChange={(e) => handleModelChange(e.target.value)}
-                                  className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 disabled:opacity-50 focus:border-emerald-700"
-                                  required
-                                  disabled={!activeBrandId}
-                                >
-                                  <option value="" disabled>-- เลือกรุ่น --</option>
-                                  {modelsForBrand.map(m => (
-                                    <option key={m.id} value={m.id}>{m.name}</option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">สี (Color)</label>
-                                <select
-                                  value={activeVariantId}
-                                  onChange={(e) => handleColorChange(e.target.value)}
-                                  className="w-full text-xs p-2.5 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 disabled:opacity-50 focus:border-emerald-700"
-                                  required
-                                  disabled={!activeModelId}
-                                >
-                                  <option value="" disabled>-- เลือกสี --</option>
-                                  {variantsForModel.map(v => (
-                                    <option key={v.id} value={v.id}>{v.color}</option>
-                                  ))}
-                                </select>
-                              </div>
+                            <div className="col-span-2 min-w-0 md:col-span-12">
+                              <ProductPicker options={saleOptions} value={item.variant_id}
+                                fallbackName={optionName} forSale
+                                onChange={id => handleUpdateItemRow(idx, 'variant_id', id)} />
                             </div>
 
-                            {/* Order stock qty */}
-                            <div className="md:col-span-2">
-                              <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">จำนวนสั่งซื้อ (ตัว)</label>
+                            <div className="md:col-span-4">
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">จำนวน</label>
                               <input
                                 type="number"
                                 min="1"
+                                aria-label={'จำนวน รายการที่ ' + (idx + 1)}
                                 value={numberInputValue(item.qty)}
-                                onChange={(e) => handleUpdateItemRow(idx, 'qty', Math.max(1, parseInt(e.target.value) || 0))}
+                                onChange={(e) => handleUpdateItemRow(idx, 'qty', Number(e.target.value))}
                                 className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-left md:text-center focus:border-emerald-700"
                                 required
                               />
                             </div>
 
-                            {/* Unit Sale Price */}
-                            <div className="md:col-span-3">
-                              <label className="block text-xs md:text-[10px] font-semibold text-slate-400 mb-1 uppercase truncate">ราคาจริง/ตัว</label>
+                            <div className="md:col-span-4">
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">ราคาต่อชิ้น (บาท)</label>
                               <input
                                 type="number"
                                 min="0"
-                                value={numberInputValue(item.sale_price)}
+                                step="0.01"
+                                aria-label={'ราคาต่อชิ้น รายการที่ ' + (idx + 1)}
+                                value={item.sale_price}
                                 onChange={(e) => handleUpdateItemRow(idx, 'sale_price', Math.max(0, parseFloat(e.target.value) || 0))}
                                 className="w-full text-xs p-2.5 md:p-2 bg-white outline-hidden border border-slate-200 rounded-lg text-slate-800 font-mono text-right focus:border-emerald-700"
                                 required
@@ -943,8 +849,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
 
 
+                            <label className="block text-xs font-semibold text-slate-600 md:col-span-4">
+                              ส่วนลดต่อชิ้น (บาท)
+                              <input type="number" min="0" step="0.01" placeholder="0"
+                                aria-label={'ส่วนลดต่อชิ้น รายการที่ ' + (idx + 1)}
+                                value={numberInputValue(item.discount)}
+                                onChange={event => handleUpdateItemRow(idx, 'discount', Number(event.target.value))}
+                                className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm tabular-nums" />
+                            </label>
+
                             {/* Trash button */}
-                            <div className="flex justify-end pt-1 md:pt-0 md:col-span-1 md:justify-center md:items-end">
+                            <div className="col-span-2 flex justify-end md:col-span-2">
                               <button
                                 type="button"
                                 onClick={() => handleRemoveItemRow(idx)}
@@ -959,15 +874,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         </div>
 
                         {/* Detailed WAC Margin indicator */}
-                        <div className="flex flex-wrap items-center justify-between text-[11px] pt-1.5 border-t border-dashed border-slate-200 text-slate-500">
+                        {item.variant_id && <div className="flex flex-wrap items-center justify-between gap-1 text-xs pt-2 border-t border-slate-200 text-slate-600">
                           <div className="flex items-center gap-1">
-                            <span>คลังมีของพร้อมส่ง:</span>{' '}
+                            <span>สต็อกที่ใช้ได้</span>{' '}
                             <span className={`font-bold ${stockOnHand === 0 ? 'text-rose-500 font-bold' : stockOnHand < item.qty ? 'text-amber-500' : 'text-slate-800'}`}>
                               {stockOnHand} ตัว
                             </span>
                             {error && (
                               <span className="text-rose-500 font-bold ml-1 flex items-center gap-0.5 bg-rose-50 px-1.5 py-0.2 rounded">
-                                ⚠️ สต็อกไม่พอขาย!
+                                {option ? 'สต็อกไม่พอสำหรับจำนวนรวมในบิล' : 'สินค้านี้ถูกซ่อนหรือไม่พร้อมขาย'}
                               </span>
                             )}
                           </div>
@@ -983,7 +898,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                               </span>
                             </div>
                           )}
-                        </div>
+                        </div>}
                       </div>
                     );
                   })}
@@ -998,6 +913,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       <input
                         type="number"
                         min="0"
+                        step="0.01"
                         value={numberInputValue(globalDiscount)}
                         onChange={(e) => setGlobalDiscount(Math.max(0, parseFloat(e.target.value) || 0))}
                         placeholder="0"
@@ -1012,19 +928,18 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               {/* Profit Real-time Preview Area (LEGENDARY UX) */}
               <div className="bg-slate-900 text-white p-5 rounded-2xl space-y-4 shadow-sm" id="profit-preview">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-800 text-xs">
-                  <span className="text-slate-400 uppercase tracking-wider font-semibold">สรุปราคาขายและพรีวิวกำไรรวม (Real-time Preview)</span>
-                  <span className="flex items-center gap-0.5 text-emerald-400"><TrendingUp className="w-3.5 h-3.5" /> Live Costing</span>
+                  <span className="text-slate-400 uppercase tracking-wider font-semibold">สรุปออเดอร์</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 pt-1">
                   <div>
-                    <p className="text-[10px] text-slate-400">ยอดรวมขายทั้งหมด (บาท)</p>
+                    <p className="text-[10px] text-slate-400">ยอดสุทธิ</p>
                     <h3 className="text-base md:text-xl font-bold font-mono text-white">
                       ฿{totalSale_สด.toLocaleString()}
                     </h3>
                   </div>
                   <div>
-                    <p className="text-[10px] text-slate-400">มูลค่าฐานต้นทุน WAC สต็อกรวม</p>
+                    <p className="text-[10px] text-slate-400">ต้นทุนรวม</p>
                     <h3 className="text-base md:text-xl font-bold font-mono text-slate-300">
                       ฿{totalCost_สด.toLocaleString('th-TH', { maximumFractionDigits: 2 })}
                     </h3>
@@ -1037,7 +952,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex gap-2 justify-end pt-3">
+                {saveError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{saveError}</p>}
+                <div className="flex flex-wrap justify-end gap-2 pt-3">
                   <button
                     type="button"
                     onClick={closeOrderForm}
@@ -1047,15 +963,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={savingOrder || calculatedItems.some(i => i.error)}
-                    className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-md disabled:bg-slate-700 disabled:text-slate-400 cursor-pointer transition-colors"
+                    disabled={savingOrder || loadingProducts}
+                    className="min-h-11 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm rounded-lg flex items-center gap-1 disabled:bg-slate-700 disabled:text-slate-100 cursor-pointer transition-colors"
                   >
-                    <Check className="w-4 h-4" /> {savingOrder ? 'กำลังบันทึก...' : editingOrderId ? 'บันทึกการแก้ไขออเดอร์' : 'เสร็จสิ้นการเปิดออเดอร์'}
+                    <Check className="w-4 h-4" /> {savingOrder ? 'กำลังบันทึก...' : editingOrderId ? 'บันทึกการแก้ไขออเดอร์' : 'บันทึกออเดอร์'}
                   </button>
                 </div>
               </div>
             </div>
-          </div>
+          </fieldset>
         </form>
       ) : needsCatalogSetup ? (
         <div className="bg-white border border-slate-100 rounded-2xl p-8 md:p-10 text-center space-y-4 animate-fade-in">
@@ -1103,7 +1019,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               <Search className="w-4 h-4 text-slate-400" />
 	              <input
 	                type="text"
-	                placeholder="ค้นหารหัสบิล, ลูกค้า, เบอร์โทรศัพท์ หรือ รุ่น..."
+	                aria-label="ค้นหาออเดอร์"
+                    placeholder="ค้นหาเลขบิล ลูกค้า หรือรุ่น"
 	                value={searchDraft}
 	                onChange={(e) => setSearchDraft(e.target.value)}
 	                className="bg-transparent outline-hidden w-full text-slate-700 text-xs"
@@ -1111,19 +1028,22 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 	            </div>
 
             {/* Right side status toggles */}
-            <div className="flex gap-1.5 overflow-x-auto text-[11px] bg-slate-100 p-1 rounded-xl self-start" id="status-filter-group">
+            <div className="flex flex-wrap gap-1 text-sm self-start" id="status-filter-group">
               {[
                 { id: 'all', label: 'ทั้งหมด' },
+                { id: 'pending', label: 'รอยืนยัน' },
                 { id: 'confirmed', label: 'รอส่ง' },
                 { id: 'shipped', label: 'ส่งแล้ว' },
                 { id: 'delivered', label: 'สำเร็จ' }
 	              ].map(f => (
 	                <button
 	                  key={f.id}
+                    type="button"
+                    aria-pressed={orderFilters.status === f.id}
 	                  onClick={() => setOrderFilters({ status: f.id as OrderPageFilters['status'], search: searchDraft.trim() })}
-	                  className={`py-1.5 px-3.5 rounded-lg font-semibold transition-all cursor-pointer ${
+	                  className={`min-h-11 px-3 rounded-lg border border-slate-200 font-semibold transition-colors cursor-pointer ${
 	                    orderFilters.status === f.id
-	                      ? 'bg-white text-slate-800 shadow-xs'
+	                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
 	                      : 'text-slate-500 hover:text-slate-700'
                   }`}
                 >
@@ -1135,7 +1055,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
           {/* Orders timeline Cards */}
 	          <div className="space-y-3" id="orders-grid">
-	            {visibleOrders.length > 0 ? (
+              {loadingOrders && visibleOrders.length === 0 ? (
+                <p role="status" className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">กำลังค้นหาออเดอร์…</p>
+              ) : ordersError && visibleOrders.length === 0 ? null : visibleOrders.length > 0 ? (
 	              visibleOrders.map(order => {
 	                const finance = orderFinanceById.get(order.id);
                 const orderSubTotal = finance?.subtotal ?? 0;
@@ -1147,30 +1069,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 return (
                   <div
                     key={order.id}
-                    className="bg-white border border-slate-150/40 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row justify-between gap-4 relative group"
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 md:flex-row sm:p-5"
                   >
-                    {/* Edit + delete actions (visible on mobile, hover on desktop) */}
-                    <button
-                      onClick={() => handleStartEditOrder(order)}
-                      className="absolute right-12 top-4 p-1.5 text-slate-300 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-                      title="แก้ไขออเดอร์ (ปรับสต็อกให้อัตโนมัติ)"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        const ok = window.confirm(`ลบออเดอร์ ${order.id.slice(0, 8)} และคืนสต็อก ${order.items.length} ตัวเข้าคลังหรือไม่?`);
-                        if (!ok) return;
-                        deleteOrder(order.id)
-                          .then(() => alert('ลบออเดอร์และคืนสต็อกเรียบร้อยแล้ว'))
-                          .catch((err: any) => alert(`ลบออเดอร์ไม่สำเร็จ: ${err.message || err}`));
-                      }}
-                      className="absolute right-4 top-4 p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-                      title="ลบออเดอร์และคืนสต็อกของ"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-
                     {/* Left Meta details */}
                     <div className="space-y-2.5 max-w-md text-xs">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1183,8 +1083,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         <span className="text-[10px] bg-slate-100 border border-slate-200 text-slate-600 px-2 py-0.5 rounded font-mono font-medium">
                           ผ่าน {channelTextMap[order.channel]}
                         </span>
-                        <span className="text-[10px] bg-purple-50 text-purple-700 px-2 border border-purple-100 py-0.5 rounded font-medium">
-                          {order.delivery_type === 'shipping' ? '🚚 ส่งพัสดุ' : '🏪 นัดรับหน้าร้าน'}
+                        <span className="text-[10px] bg-slate-100 text-slate-600 px-2 border border-slate-200 py-0.5 rounded font-medium">
+                          {order.delivery_type === 'shipping' ? 'ส่งพัสดุ' : 'นัดรับหน้าร้าน'}
                         </span>
                       </div>
 
@@ -1195,13 +1095,39 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                         </div>
                       </div>
 
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          onClick={() => handleStartEditOrder(order)}
+                          type="button"
+                          className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                          title="แก้ไขออเดอร์ (ปรับสต็อกให้อัตโนมัติ)"
+                        >
+                          <Edit3 className="size-4" aria-hidden="true" /> แก้ไขออเดอร์
+                        </button>
+                        <button
+                          onClick={() => {
+                            const ok = window.confirm(`ลบออเดอร์ ${order.id.slice(0, 8)} และคืนสต็อก ${order.items.length} ตัวเข้าคลังหรือไม่?`);
+                            if (!ok) return;
+                            deleteOrder(order.id)
+                              .then(() => alert('ลบออเดอร์และคืนสต็อกเรียบร้อยแล้ว'))
+                              .catch((err: any) => alert(`ลบออเดอร์ไม่สำเร็จ: ${err.message || err}`));
+                          }}
+                          type="button"
+                          className="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
+                          title="ลบออเดอร์และคืนสต็อกของ"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" /> ลบ
+                        </button>
+
+                      </div>
+
                       {/* Line Items display */}
                       <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-slate-400" />
                         {order.customer_name_snapshot || 'ลูกค้าทั่วไป'}
                       </div>
                       <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-[11px] space-y-1">
-                        <strong className="text-slate-500 block mb-1">รายการเก้าอี้ในบิล ({order.items.length} ตัว):</strong>
+                        <strong className="text-slate-500 block mb-1">รายการสินค้า ({order.items.length} ตัว):</strong>
 	                        {order.items.map((oi, idx) => {
 	                          const variant = variantById.get(oi.variant_id);
 	                          const model = variant ? modelById.get(variant.model_id) : null;
@@ -1266,7 +1192,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                             <button
                               type="button"
                               onClick={() => startEditDelivery(order.id)}
-                              className="text-[10px] font-bold text-emerald-700 hover:text-emerald-800"
+                              className="min-h-11 px-2 text-sm font-semibold text-emerald-700 hover:text-emerald-900"
                             >
                               แก้ไข
                             </button>
@@ -1396,7 +1322,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 );
               })
             ) : (
-              <div className="bg-white p-8 md:p-12 text-center border border-slate-150 rounded-2xl space-y-3">
+              <div className="bg-white p-8 md:p-12 text-center border border-slate-200 rounded-2xl space-y-3">
                 <ShoppingBag className="w-9 h-9 text-slate-300 mx-auto" />
                 {setupProgress.hasSalesActivity || hasActiveOrderFilter ? (
                   <div>

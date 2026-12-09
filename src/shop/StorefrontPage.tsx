@@ -16,7 +16,12 @@ import { ProductDetailModal } from './ProductDetailModal';
 // Detail-view deep link: shop.html#p=<modelId>
 const hashModelId = () => {
   const m = window.location.hash.match(/^#p=(.+)$/);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return null;
+  }
 };
 
 export const StorefrontPage: React.FC = () => {
@@ -26,7 +31,10 @@ export const StorefrontPage: React.FC = () => {
   const [selectedBrandId, setSelectedBrandId] = useState<string>('all');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [favOnly, setFavOnly] = useState(false);
-  const [detail, setDetail] = useState<{ modelId: string; variantId?: string } | null>(null);
+  const [detail, setDetail] = useState<{ modelId: string; variantId?: string } | null>(() => {
+    const modelId = hashModelId();
+    return modelId ? { modelId, variantId: history.state?.variantId } : null;
+  });
   const { favorites, toggle: toggleFavorite, isFavorite } = useFavorites();
 
   // Transient confirmations for actions with no other visible result.
@@ -43,13 +51,9 @@ export const StorefrontPage: React.FC = () => {
     flash(toggleFavorite(modelId) ? 'เพิ่มในรายการโปรดแล้ว' : 'เอาออกจากรายการโปรดแล้ว');
   }, [toggleFavorite, flash]);
 
-  // Condense the sticky bar (reveal the compact logo) once the hero scrolls
-  // away, and offer a way back up once the catalog is deep.
   const { scrollY } = useScroll();
-  const [condensed, setCondensed] = useState(false);
   const [showTop, setShowTop] = useState(false);
   useMotionValueEvent(scrollY, 'change', v => {
-    setCondensed(v > 180);
     setShowTop(v > 700);
   });
 
@@ -58,15 +62,19 @@ export const StorefrontPage: React.FC = () => {
   const openDetail = useCallback((modelId: string, variantId?: string) => {
     setDetail({ modelId, variantId });
     if (hashModelId() !== modelId) {
-      history.pushState(null, '', `#p=${encodeURIComponent(modelId)}`);
+      history.pushState({ storefrontDetail: modelId, variantId }, '', `#p=${encodeURIComponent(modelId)}`);
     }
   }, []);
 
   const closeDetail = useCallback(() => {
     setDetail(null);
-    // Drop the #p= entry we pushed so "back" afterwards leaves the page,
-    // not reopens the modal.
-    if (hashModelId()) history.back();
+    const id = hashModelId();
+    if (!id) return;
+    if (history.state?.storefrontDetail === id) {
+      history.back();
+    } else {
+      history.replaceState(history.state, '', window.location.pathname + window.location.search);
+    }
   }, []);
 
   // Browser back/forward drives the modal state.
@@ -74,10 +82,14 @@ export const StorefrontPage: React.FC = () => {
     const onPop = () => {
       const id = hashModelId();
       if (!id) setDetail(null);
-      else setDetail(d => (d?.modelId === id ? d : { modelId: id }));
+      else setDetail(d => (d?.modelId === id ? d : { modelId: id, variantId: history.state?.variantId }));
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
   }, []);
 
   const brandById = useMemo(() => new Map(brands.map(b => [b.id, b])), [brands]);
@@ -118,16 +130,6 @@ export const StorefrontPage: React.FC = () => {
       return `${a.brandName} ${a.modelName}`.localeCompare(`${b.brandName} ${b.modelName}`, 'th');
     });
   }, [variants, modelById, brandById]);
-
-  // Shared links: once the catalog is loaded, honour a #p=<modelId> hash that
-  // was present on page load.
-  useEffect(() => {
-    if (loading) return;
-    const id = hashModelId();
-    if (id && modelCards.some(c => c.modelId === id)) {
-      setDetail(d => d || { modelId: id });
-    }
-  }, [loading, modelCards]);
 
   // Only show brand chips for brands that actually have a model with variants.
   const brandsWithProducts = useMemo(() => {
@@ -225,7 +227,10 @@ export const StorefrontPage: React.FC = () => {
             transition={{ duration: 0.7, delay: 0.24, ease: 'easeOut' }}
             className="mt-6.5 flex flex-wrap items-center gap-3"
           >
-            <FacebookButton onDark className="text-[15px] min-h-11.5 py-3 px-6 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.6)]" />
+            <a href="#catalog" className="inline-flex min-h-12 items-center rounded-full bg-paper px-6 text-[15px] font-semibold text-bark transition-colors hover:bg-panel active:scale-[0.98]">
+              ดูสินค้า
+            </a>
+            <FacebookButton onDark className="text-[15px] min-h-11.5 py-3 px-6" />
             <span className="inline-flex items-center gap-1.5 text-[12.5px] text-white/72 px-3.5 py-2 rounded-full bg-white/7 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]">
               <span className="w-1.5 h-1.5 rounded-full bg-moss shadow-[0_0_0_3px_rgba(143,191,90,0.25)]" />
               <Truck className="w-3.5 h-3.5 text-sand" /> พร้อมส่งใน 1–2 วัน
@@ -239,43 +244,26 @@ export const StorefrontPage: React.FC = () => {
 
       <TrustMarquee />
 
-      {/* ── Sticky toolbar: search + filters (compact logo appears on scroll) ── */}
-      <div className="sticky top-0 z-30 bg-paper/90 backdrop-blur-md border-b border-bark/10">
+      <div id="catalog" className="sticky top-0 z-30 bg-paper border-b border-bark/10">
         <div className="max-w-5xl mx-auto px-5 py-3 space-y-3">
           <div className="flex items-center gap-2.5">
-            <AnimatePresence>
-              {condensed && (
-                <motion.div
-                  initial={{ opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: 'auto' }}
-                  exit={{ opacity: 0, width: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className="flex items-center gap-2 shrink-0 overflow-hidden"
-                >
-                  <div className="w-8.5 h-8.5 rounded-xl overflow-hidden ring-1 ring-bark/15 shrink-0">
-                    <img src={logoImg} alt={STORE.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                  </div>
-                  <span className="sf-display text-base text-bark whitespace-nowrap hidden sm:block">{STORE.name}</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
             {/* Search */}
             <div className="flex-1 flex items-center gap-2 min-h-11.5 rounded-full bg-cream border border-bark/14 px-4 focus-within:border-copper transition-colors">
               <Search className="w-4 h-4 text-tan shrink-0" />
               <input
-                type="text"
+                type="search"
+                aria-label="ค้นหาสินค้า"
                 placeholder="ค้นหา เช่น เต็นท์ เก้าอี้ หรือสี…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="text-sm text-ink outline-hidden w-full bg-transparent placeholder:text-tan py-3"
+                className="min-w-0 w-full bg-transparent py-3 text-base text-ink outline-hidden placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="ล้างคำค้นหา"
-                  className="w-6.5 h-6.5 rounded-full bg-bark/8 text-muted hover:bg-bark/15 hover:text-bark flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                  className="size-11 -mr-3 rounded-full text-muted hover:bg-bark/10 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -288,20 +276,14 @@ export const StorefrontPage: React.FC = () => {
           {/* Brand filter + stock / favourites toggles */}
           <div className="flex flex-wrap items-center gap-2">
             {brandsWithProducts.length > 0 && (
-              <>
-                <button onClick={() => setSelectedBrandId('all')} className={chipClass(selectedBrandId === 'all')}>
-                  ทั้งหมด
-                </button>
+              <select value={selectedBrandId} aria-label="เลือกแบรนด์"
+                onChange={event => setSelectedBrandId(event.target.value)}
+                className="min-h-11 max-w-full rounded-full border border-bark/20 bg-cream px-3 text-sm font-semibold text-bark">
+                <option value="all">ทุกแบรนด์</option>
                 {brandsWithProducts.map(brand => (
-                  <button
-                    key={brand.id}
-                    onClick={() => setSelectedBrandId(brand.id)}
-                    className={chipClass(selectedBrandId === brand.id)}
-                  >
-                    {brand.name}
-                  </button>
+                  <option key={brand.id} value={brand.id}>{brand.name}</option>
                 ))}
-              </>
+              </select>
             )}
 
             <span className="flex-1 min-w-2" />
@@ -309,7 +291,7 @@ export const StorefrontPage: React.FC = () => {
             <button
               onClick={() => setInStockOnly(v => !v)}
               aria-pressed={inStockOnly}
-              className={chipClass(inStockOnly)}
+              className={`${chipClass(inStockOnly)} min-h-11`}
             >
               <span
                 className={`w-1.75 h-1.75 rounded-full transition-[background-color,box-shadow] ${
@@ -321,7 +303,7 @@ export const StorefrontPage: React.FC = () => {
             <button
               onClick={() => setFavOnly(v => !v)}
               aria-pressed={favOnly}
-              className={chipClass(favOnly)}
+              className={`${chipClass(favOnly)} min-h-11`}
             >
               <Heart className="w-3.5 h-3.5" fill={favOnly ? 'currentColor' : 'none'} />
               รายการโปรด{favorites.length > 0 && ` (${favorites.length})`}
@@ -464,7 +446,6 @@ export const StorefrontPage: React.FC = () => {
             card={detailCard}
             initialVariantId={detail.variantId}
             onClose={closeDetail}
-            onToast={flash}
           />
         )}
       </AnimatePresence>

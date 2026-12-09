@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { X, Image as ImageIcon, MessageCircle } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   FacebookButton, formatBaht, getDynamicColorStyles,
   imageLayers, variantImage, stockBadge,
@@ -15,10 +15,9 @@ export const ProductDetailModal: React.FC<{
   card: ModelCard;
   initialVariantId?: string;
   onClose: () => void;
-  onToast: (message: string) => void;
-}> = ({ card, initialVariantId, onClose, onToast }) => {
-  const reduce = useReducedMotion();
-  const closeRef = useRef<HTMLButtonElement>(null);
+}> = ({ card, initialVariantId, onClose }) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [copyStatus, setCopyStatus] = useState('');
 
   // Start from the colour the customer had selected on the card; otherwise
   // the first colour still in stock, matching the card's own default.
@@ -30,26 +29,19 @@ export const ProductDetailModal: React.FC<{
   const layers = useMemo(() => imageLayers(card), [card]);
   const activeImage = variantImage(card, selected);
   const selectedOut = !selected || selected.qty_in_stock === 0;
-  const badge = stockBadge(card.totalStock);
+  const badge = stockBadge(selected?.qty_in_stock ?? 0);
   const pricesVary = new Set(card.variants.map(v => v.standard_sale_price)).size > 1;
 
-  // Focus the close button on open, restore focus on close; Escape closes;
-  // lock body scroll while the sheet is up.
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
+      dialog?.close();
       document.body.style.overflow = prevOverflow;
-      previouslyFocused?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   // Ordering by message is easier than by product code, so hand the customer
   // the exact model + colour string to paste into the chat.
@@ -57,59 +49,45 @@ export const ProductDetailModal: React.FC<{
     const text = `${card.modelName} · สี${selected?.color || ''}`;
     try {
       await navigator.clipboard.writeText(text);
-      onToast(`คัดลอกแล้ว: ${text}`);
+      setCopyStatus(`คัดลอกแล้ว · ${text}`);
     } catch {
-      onToast('คัดลอกไม่สำเร็จ พิมพ์ชื่อรุ่นในแชทได้เลย');
+      setCopyStatus('คัดลอกไม่สำเร็จ พิมพ์ชื่อรุ่นและสีในแชทได้เลย');
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 w-full max-w-[860px] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[24px] bg-paper p-0 text-ink backdrop:bg-bark/60"
       aria-label={card.modelName}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-bark/60 backdrop-blur-sm"
-      />
-
-      <motion.div
-        initial={reduce ? { opacity: 0 } : { y: '100%' }}
-        animate={reduce ? { opacity: 1 } : { y: 0 }}
-        exit={reduce ? { opacity: 0 } : { y: '100%' }}
-        transition={reduce ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 36 }}
-        className="relative w-full max-w-[860px] bg-paper rounded-t-[26px] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)] overflow-hidden max-h-[92dvh] flex flex-col"
-      >
-        {/* Grab handle (sheet affordance) */}
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-bark/15 z-10 sm:hidden" />
-
+      <div className="relative">
         <button
-          ref={closeRef}
+          autoFocus
           type="button"
           onClick={onClose}
           aria-label="ปิดหน้าต่างรายละเอียดสินค้า"
-          className="absolute top-3.5 right-3.5 z-10 w-10 h-10 rounded-full bg-paper/90 backdrop-blur border border-bark/12 text-muted flex items-center justify-center cursor-pointer transition-[color,border-color,transform] duration-300 hover:text-bark hover:border-bark/30 hover:rotate-90"
+          className="absolute top-3 right-3 z-10 size-11 rounded-full bg-paper border border-bark/15 text-bark flex items-center justify-center cursor-pointer transition-colors hover:bg-panel active:scale-[0.98]"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="overflow-y-auto overscroll-contain">
+        <div>
           <div className="grid sm:grid-cols-2">
             {/* Image — cross-fades between colours, same layered stack as the card */}
             <div className="relative aspect-square bg-panel overflow-hidden">
-              {layers.length > 0 ? (
-                layers.map(url => {
+              <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                <ImageIcon className="w-12 h-12 text-tan" />
+              </div>
+              {layers.map(url => {
                   const active = url === activeImage;
                   return (
                     <img
                       key={url}
                       src={url}
+                      onError={event => { event.currentTarget.hidden = true; }}
                       alt={active ? `${card.modelName} ${selected?.color || ''}` : ''}
                       aria-hidden={!active}
                       referrerPolicy="no-referrer"
@@ -118,12 +96,7 @@ export const ProductDetailModal: React.FC<{
                       } ${selectedOut ? 'grayscale-[45%]' : ''}`}
                     />
                   );
-                })
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <ImageIcon className="w-12 h-12 text-tan" />
-                </div>
-              )}
+              })}
               {badge && (
                 <span
                   className={`absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold text-white pointer-events-none shadow-[0_6px_14px_-8px_rgba(0,0,0,0.7)] ${
@@ -144,7 +117,7 @@ export const ProductDetailModal: React.FC<{
               )}
               <h2 className="sf-display text-[25px] leading-snug text-bark mt-1.5">{card.modelName}</h2>
 
-              <div className="mt-3 flex items-end gap-3">
+              <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-[32px] font-bold text-bark tabular-nums tracking-tight leading-none">
                   {selected && selected.standard_sale_price > 0 ? formatBaht(selected.standard_sale_price) : 'สอบถามราคา'}
                 </span>
@@ -178,10 +151,10 @@ export const ProductDetailModal: React.FC<{
                       <button
                         key={v.id}
                         type="button"
-                        onClick={() => setSelectedId(v.id)}
+                          onClick={() => { setSelectedId(v.id); setCopyStatus(''); }}
                         aria-pressed={isSelected}
                         aria-label={`เลือกสี ${v.color}`}
-                        className={`relative flex items-center gap-2 min-h-10 pl-2 pr-3.5 py-2 rounded-full border text-[13px] font-medium cursor-pointer transition-[color,border-color,transform] ${
+                        className={`relative flex items-center gap-2 min-h-11 pl-2 pr-3.5 py-2 rounded-full border text-[13px] font-medium cursor-pointer transition-[color,border-color,transform] ${
                           isSelected ? 'border-transparent text-bark -translate-y-px' : 'border-bark/12 text-muted hover:border-tan'
                         } ${vOut ? 'opacity-55' : ''}`}
                       >
@@ -220,6 +193,7 @@ export const ProductDetailModal: React.FC<{
                 >
                   คัดลอกชื่อรุ่นและสี
                 </button>
+                {copyStatus && <p role="status" className="text-sm text-bark">{copyStatus}</p>}
                 <p className="text-[11.5px] text-muted text-center leading-relaxed flex items-center justify-center gap-1 mt-1">
                   <MessageCircle className="w-3 h-3 text-tan shrink-0" />
                   ทักพร้อมแจ้งรุ่น "{card.modelName}" และสี{selected?.color || ''} ได้เลย
@@ -228,7 +202,7 @@ export const ProductDetailModal: React.FC<{
             </div>
           </div>
         </div>
-      </motion.div>
-    </div>
+      </div>
+    </dialog>
   );
 };

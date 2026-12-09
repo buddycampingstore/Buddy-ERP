@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { Order, PurchaseBatch } from '../types';
 import {
+  getLocalDate,
   getNetProfit,
   getOrderProfit,
   getOrderRevenue,
   getPurchaseBatchTotalCost,
   getTotalPurchaseCost
 } from './finance';
+
+it('formats the local calendar date for new orders and purchases', () => {
+  expect(getLocalDate(new Date(2026, 0, 2, 0, 15))).toBe('2026-01-02');
+});
 
 const makeOrder = (overrides: Partial<Order> = {}): Order => ({
   id: 'order-1',

@@ -5,21 +5,25 @@
 
 import React, { Suspense, useCallback, useMemo, useState } from 'react';
 import { useAppData } from './hooks/useAppData';
-import { AnimatePresence, motion } from 'motion/react';
 import logoImg from './assets/images/logo_1782269852938.jpg';
-import { getSetupProgress } from './lib/setupProgress';
+import { getSetupProgress, type SetupTargetTab } from './lib/setupProgress';
 import { 
   BarChart2, 
   Package, 
   PlusSquare, 
   ShoppingBag, 
-  Menu,
-  X,
   LogOut
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 
-type TabType = 'dashboard' | 'products' | 'purchase' | 'orders';
+type TabType = 'dashboard' | SetupTargetTab;
+
+const menuItems = [
+  { id: 'dashboard', label: 'ภาพรวม', icon: BarChart2 },
+  { id: 'products', label: 'สินค้า', icon: Package },
+  { id: 'purchase', label: 'รับเข้า', icon: PlusSquare },
+  { id: 'orders', label: 'ออเดอร์', icon: ShoppingBag },
+] as const;
 
 const DashboardView = React.lazy(() =>
   import('./components/DashboardView').then((module) => ({ default: module.DashboardView }))
@@ -65,7 +69,6 @@ export default function App() {
     updateOrderStatus,
     deleteOrder,
     updateDelivery,
-    loading,
     loadingDashboard,
     loadingSlices,
     loadedSlices,
@@ -80,11 +83,13 @@ export default function App() {
     loadMoreOrders,
     loadMorePurchaseBatches,
     setOrderFilters,
-    error
+    loadDashboard,
+    loadErrors
   } = useAppData();
 
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const setupProgress = useMemo(
     () => getSetupProgress({
       ...data,
@@ -96,54 +101,55 @@ export default function App() {
   );
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    setLogoutError(false);
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      setLogoutError(Boolean(error));
+    } catch {
+      setLogoutError(true);
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const openTab = useCallback((tab: TabType) => {
+    if (tab === activeTab) return;
     setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' });
 
-    if (tab === 'products') void ensureProductsLoaded();
-    if (tab === 'purchase') void ensurePurchaseLoaded();
-    if (tab === 'orders') void ensureOrdersLoaded();
+    if (tab === 'products' && !loadingSlices.products) void ensureProductsLoaded();
+    if (tab === 'purchase' && !loadingSlices.purchase) void ensurePurchaseLoaded();
+    if (tab === 'orders' && !loadingSlices.orders) void ensureOrdersLoaded();
   }, [
+    activeTab,
     ensureOrdersLoaded,
     ensureProductsLoaded,
-    ensurePurchaseLoaded
+    ensurePurchaseLoaded,
+    loadingSlices
   ]);
 
-  if ((loading || loadingDashboard) && !dashboardSummary) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm font-semibold text-slate-600">
-        กำลังโหลดข้อมูลจาก Supabase...
-      </div>
-    );
-  }
-
-  if (error && !dashboardSummary) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md bg-white border border-rose-100 rounded-xl p-6 shadow-sm space-y-3">
-          <h1 className="text-lg font-bold text-rose-600">โหลดข้อมูลไม่สำเร็จ</h1>
-          <p className="text-sm text-slate-600">{error}</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Tab configurations
-  const menuItems = [
-    { id: 'dashboard', label: 'แดชบอร์ด', icon: BarChart2 },
-    { id: 'products', label: 'สินค้า', icon: Package },
-    { id: 'purchase', label: 'รับเข้า', icon: PlusSquare },
-    { id: 'orders', label: 'ออเดอร์', icon: ShoppingBag },
-  ] as const;
+  const retry = {
+    dashboard: () => loadDashboard(),
+    products: () => ensureProductsLoaded(true),
+    purchase: () => ensurePurchaseLoaded(true),
+    orders: () => ensureOrdersLoaded(true),
+  };
+  const errorTargets = activeTab === 'purchase' || activeTab === 'orders'
+    ? [activeTab, 'products'] as const
+    : [activeTab];
 
   const renderActiveView = () => {
     const sliceLoading = (label: string) => (
-      <div className="min-h-[360px] flex items-center justify-center text-sm font-semibold text-slate-500">
+      <div role="status" className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
         {label}
       </div>
     );
+
+    if (activeTab === 'dashboard' && !dashboardSummary) {
+      return loadingDashboard ? sliceLoading('กำลังโหลดภาพรวม…') : null;
+    }
+    if (activeTab !== 'dashboard' && !loadedSlices[activeTab] && loadErrors[activeTab]) return null;
 
     switch (activeTab) {
       case 'dashboard':
@@ -152,7 +158,7 @@ export default function App() {
             summary={dashboardSummary}
             setupProgress={setupProgress}
             setupGuideReady={loadedSlices.products}
-            onNavigate={(tab) => openTab(tab as TabType)}
+            onNavigate={openTab}
           />
         );
       case 'products':
@@ -161,7 +167,7 @@ export default function App() {
           <ProductsView
             data={data}
             setupProgress={setupProgress}
-            onNavigate={(tab) => openTab(tab as TabType)}
+            onNavigate={openTab}
             addBrand={addBrand}
             updateBrand={updateBrand}
             archiveBrand={archiveBrand}
@@ -178,6 +184,7 @@ export default function App() {
             ensureArchivedProductsLoaded={ensureArchivedProductsLoaded}
             archivedProducts={archivedProducts}
             loadingArchived={loadingArchived}
+            archivedError={loadErrors.archived}
           />
         );
       case 'purchase':
@@ -186,14 +193,14 @@ export default function App() {
           <PurchaseView
             data={data}
             setupProgress={setupProgress}
-            onNavigate={(tab) => openTab(tab as TabType)}
+            onNavigate={openTab}
             addPurchaseBatch={addPurchaseBatch}
             loadMorePurchaseBatches={loadMorePurchaseBatches}
             purchaseHasMore={purchaseHasMore}
             purchaseTotalCount={purchaseTotalCount}
             loadingPurchase={loadingSlices.purchase}
-            ensureProductsLoaded={ensureProductsLoaded}
-            productsLoaded={loadedSlices.products}
+            ensureProductsLoaded={() => ensureProductsLoaded(Boolean(loadErrors.products))}
+            productsLoaded={loadedSlices.products && !loadErrors.products}
             loadingProducts={loadingSlices.products}
           />
         );
@@ -203,7 +210,7 @@ export default function App() {
           <OrdersView
             data={data}
             setupProgress={setupProgress}
-            onNavigate={(tab) => openTab(tab as TabType)}
+            onNavigate={openTab}
             addCustomer={addCustomer}
             updateCustomer={updateCustomer}
             createOrder={createOrder}
@@ -217,8 +224,9 @@ export default function App() {
             ordersHasMore={ordersHasMore}
             ordersTotalCount={ordersTotalCount}
             loadingOrders={loadingSlices.orders}
-            ensureProductsLoaded={ensureProductsLoaded}
-            productsLoaded={loadedSlices.products}
+            ordersError={Boolean(loadErrors.orders)}
+            ensureProductsLoaded={() => ensureProductsLoaded(Boolean(loadErrors.products))}
+            productsLoaded={loadedSlices.products && !loadErrors.products}
             loadingProducts={loadingSlices.products}
           />
         );
@@ -227,199 +235,81 @@ export default function App() {
     }
   };
 
+    const logoutButton = (className: string) => (
+    <button type="button" onClick={handleLogout} disabled={signingOut}
+      className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 ${className}`}>
+      <LogOut className="size-4 shrink-0" aria-hidden="true" />
+      <span>{signingOut ? 'กำลังออก…' : 'ออกจากระบบ'}</span>
+    </button>
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col md:flex-row font-sans" id="app-viewport">
-      
-      {/* ⚠️ DESKTOP LEFT SIDEBAR */}
-      <aside className="w-64 bg-white text-slate-700 flex-col shrink-0 hidden md:flex border-r border-slate-200" id="desktop-sidebar">
-        
-        {/* Sidebar Brand header and Launcher brand */}
-        <div className="p-4 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center shrink-0 bg-white">
-              <img src={logoImg} alt="Buddy Camping Store Logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-            </div>
-            <div className="grow">
-              <h2 className="font-bold text-slate-900 text-sm tracking-tight leading-none uppercase">Buddy Camping</h2>
-              <span className="text-[9px] text-emerald-700 font-extrabold tracking-widest block mt-1.5 uppercase">Store. ERP</span>
-            </div>
-          </div>
+    <div className="erp min-h-dvh bg-slate-50 text-slate-900 font-sans md:flex" id="app-viewport">
+      <a href="#main-content-display" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">
+        ข้ามไปยังเนื้อหา
+      </a>
+      <aside className="hidden w-52 shrink-0 border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col lg:w-60" id="desktop-sidebar">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5">
+          <img src={logoImg} alt="" className="size-10 shrink-0 rounded-lg border border-slate-200 object-cover" />
+          <span className="text-base font-bold">Buddy ERP</span>
         </div>
-
-        {/* Sidebar Menu elements */}
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto text-xs" id="desktop-navigation">
-          {menuItems.map(item => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => openTab(item.id)}
-                className={`w-full py-2.5 px-3.5 rounded-xl font-semibold flex items-center gap-3 transition-all cursor-pointer ${
-                  isActive 
-                    ? 'bg-slate-100 text-emerald-700 shadow-xs' 
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="เมนูหลัก" id="desktop-navigation">
+          {menuItems.map(({id, label, icon: Icon}) => (
+            <button type="button" key={id} onClick={() => openTab(id)}
+              aria-current={activeTab === id ? 'page' : undefined}
+              className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${activeTab === id
+                ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
+              <Icon className="size-5 shrink-0" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
         </nav>
-
-        {/* Operator Badge info at base of Sidebar */}
-        <div className="p-4 border-t border-slate-100 text-[11px] text-slate-500 space-y-2">
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center bg-white shrink-0">
-                <img src={logoImg} alt="BC" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-bold text-slate-800 truncate">Buddy Camping</p>
-                <p className="text-[9px] text-slate-400">ระบบคลังและออเดอร์</p>
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full py-2.5 px-3 rounded-xl font-semibold flex items-center gap-2.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>ออกจากระบบ</span>
-          </button>
-        </div>
-
+        <div className="border-t border-slate-100 p-3">{logoutButton('w-full')}</div>
       </aside>
 
-      {/* ⚠️ MOBILE HEADER BAR */}
-      <header className="bg-white text-slate-800 py-3 px-4 flex justify-between items-center md:hidden border-b border-slate-200 z-30" id="mobile-header">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-150 flex items-center justify-center bg-white shrink-0">
-            <img src={logoImg} alt="Buddy Camping Store Logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-          </div>
-          <span className="font-extrabold text-sm uppercase tracking-tight text-slate-950 truncate">Buddy Camping ERP</span>
+      <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 md:hidden" id="mobile-header">
+        <div className="flex min-w-0 items-center gap-2">
+          <img src={logoImg} alt="" className="size-8 shrink-0 rounded-lg border border-slate-200 object-cover" />
+          <span className="truncate text-sm font-bold">Buddy ERP</span>
         </div>
-        
-        {/* Hamburger */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button 
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1 text-slate-500 hover:text-slate-900"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
+        {logoutButton('shrink-0')}
       </header>
 
-      {/* ⚠️ MOBILE SLIDEOUT DRAWER MENU */}
-      <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.15 }}
-            className="absolute left-0 top-14 right-0 bg-white z-20 border-b border-slate-200 p-4 shadow-lg md:hidden text-xs space-y-1 block"
-            id="mobile-drawer-menu"
-          >
-            {menuItems.map(item => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    openTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full py-2.5 px-4 rounded-xl font-bold flex items-center gap-3 transition-colors text-left cursor-pointer ${
-                    isActive 
-                      ? 'bg-slate-100 text-emerald-700' 
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-            <div className="pt-2 mt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleLogout();
-                }}
-                className="w-full py-2.5 px-4 rounded-xl font-bold flex items-center gap-3 transition-colors text-left cursor-pointer text-rose-600 hover:bg-rose-50"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>ออกจากระบบ</span>
+      <main className="erp-main min-w-0 flex-1 px-4 pt-6 md:px-6 md:py-8 lg:px-8" id="main-content-display" tabIndex={-1}>
+        <div className="mx-auto max-w-6xl">
+          {logoutError && <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง</p>}
+          {errorTargets.map(target => loadErrors[target] && (
+            <div key={target} className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+              <div>
+                <p role="alert" className="font-semibold">โหลดข้อมูล{menuItems.find(item => item.id === target)?.label}ไม่สำเร็จ</p>
+                <details className="mt-1 text-xs">
+                  <summary className="cursor-pointer">รายละเอียด</summary>
+                  <p className="mt-1 wrap-anywhere">{loadErrors[target]}</p>
+                </details>
+              </div>
+              <button type="button" onClick={() => void retry[target]()}
+                className="min-h-11 rounded-lg border border-rose-200 bg-white px-3 font-semibold transition-colors hover:bg-rose-100">
+                โหลดข้อมูลใหม่
               </button>
             </div>
-            
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ⚠️ MAIN VIEWPORT CONTENT SCREEN */}
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto pb-20 md:pb-8" id="main-content-display">
-        {/* Surface slice-load failures that happen after the dashboard is up —
-            previously these failed silently and tabs just looked empty. */}
-        {error && dashboardSummary && (
-          <div className="max-w-6xl mx-auto mb-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-xl px-4 py-3 flex items-center justify-between gap-3" id="slice-error-banner">
-            <span>โหลดข้อมูลบางส่วนไม่สำเร็จ: {error}</span>
-            <button
-              type="button"
-              onClick={() => {
-                if (activeTab === 'products') void ensureProductsLoaded(true);
-                else if (activeTab === 'purchase') void ensurePurchaseLoaded(true);
-                else if (activeTab === 'orders') void ensureOrdersLoaded(true);
-                else window.location.reload();
-              }}
-              className="shrink-0 bg-white border border-rose-200 hover:bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg cursor-pointer"
-            >
-              โหลดใหม่
-            </button>
-          </div>
-        )}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.12 }}
-            className="max-w-6xl mx-auto"
-          >
-            <Suspense fallback={<div className="text-sm font-semibold text-slate-500">กำลังโหลดหน้ารายงาน...</div>}>
-              {renderActiveView()}
-            </Suspense>
-          </motion.div>
-        </AnimatePresence>
+          ))}
+          <Suspense fallback={<div role="status" className="p-4 text-sm text-slate-600">กำลังเปิดหน้า…</div>}>
+            {renderActiveView()}
+          </Suspense>
+        </div>
       </main>
 
-      {/* ⚠️ MOBILE BOTTOM NAVIGATION BAR (UX PRIORITY) */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 md:hidden flex justify-around items-center py-2.5 px-2 z-35 shadow-lg" id="mobile-bottom-nav">
-        {menuItems.map(item => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => openTab(item.id)}
-              className={`flex flex-col items-center gap-1 cursor-pointer transition-colors ${
-                isActive ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <Icon className="w-4.5 h-4.5 shrink-0" />
-              <span className="text-[9px] font-medium leading-none">{item.label}</span>
-            </button>
-          );
-        })}
+      <nav className="erp-mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t border-slate-200 bg-white px-2 pt-1.5 md:hidden" aria-label="เมนูหลัก" id="mobile-bottom-nav">
+        {menuItems.map(({id, label, icon: Icon}) => (
+          <button type="button" key={id} onClick={() => openTab(id)}
+            aria-current={activeTab === id ? 'page' : undefined}
+            className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold transition-colors ${activeTab === id
+              ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-slate-100'}`}>
+            <Icon className="size-5 shrink-0" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </nav>
-
     </div>
   );
 }
