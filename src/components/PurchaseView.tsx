@@ -190,6 +190,22 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
     rowRefs.current[targetIdx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [items.length]);
 
+  const resetPurchaseForm = React.useCallback((initialVariantId = '') => {
+    setDate(getLocalDate());
+    setShippingCost(0);
+    setOtherCost(0);
+    setShowOtherCost(false);
+    setNote('');
+    setItems([{ variant_id: initialVariantId, qty: 1, unit_price: '' }]);
+    setSaveError('');
+    setSubmittedWithError(false);
+  }, []);
+
+  const closePurchaseForm = React.useCallback(() => {
+    setIsAdding(false);
+    resetPurchaseForm();
+  }, [resetPurchaseForm]);
+
   const handleSaveBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     // Double-clicking on a slow connection used to create duplicate batches
@@ -228,15 +244,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       );
       if (batchId) {
         alert('บันทึกรับสินค้าเข้าคลังแล้ว');
-        setIsAdding(false);
-        setSubmittedWithError(false);
-        // Reset form
-        setDate(getLocalDate());
-        setShippingCost(0);
-        setOtherCost(0);
-        setShowOtherCost(false);
-        setNote('');
-        setItems([{ variant_id: '', qty: 1, unit_price: '' }]);
+        closePurchaseForm();
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
@@ -274,20 +282,19 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       if (!loadingProducts) void ensureProductsLoaded();
       return;
     }
-    setItems([{ variant_id: prefillVariantId, qty: 1, unit_price: '' }]);
-    setSaveError('');
-    setSubmittedWithError(false);
+    resetPurchaseForm(prefillVariantId);
     setIsAdding(true);
     onClearPrefill?.();
-  }, [ensureProductsLoaded, loadingProducts, onClearPrefill, prefillVariantId, productsLoaded]);
+  }, [ensureProductsLoaded, loadingProducts, onClearPrefill, prefillVariantId, productsLoaded, resetPurchaseForm]);
 
   React.useEffect(() => {
     if (!pendingOpenAfterProducts || !productsLoaded || loadingProducts) return;
     setPendingOpenAfterProducts(false);
     if (productOptions.length > 0) {
+      resetPurchaseForm();
       setIsAdding(true);
     }
-  }, [productOptions.length, loadingProducts, pendingOpenAfterProducts, productsLoaded]);
+  }, [productOptions.length, loadingProducts, pendingOpenAfterProducts, productsLoaded, resetPurchaseForm]);
 
   React.useEffect(() => {
     if (!quickOpen) return;
@@ -296,10 +303,11 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
       return;
     }
     if (productOptions.length > 0) {
+      resetPurchaseForm();
       setIsAdding(true);
     }
     onConsumeQuickOpen?.();
-  }, [ensureProductsLoaded, loadingProducts, onConsumeQuickOpen, productOptions.length, productsLoaded, quickOpen]);
+  }, [ensureProductsLoaded, loadingProducts, onConsumeQuickOpen, productOptions.length, productsLoaded, quickOpen, resetPurchaseForm]);
 
   const isFormDirty = isAdding && (
     items.some((i) => i.variant_id !== '' || i.unit_price !== '') ||
@@ -414,7 +422,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => { setIsAdding(false); setSaveError(''); setSubmittedWithError(false); }}
+              onClick={closePurchaseForm}
               disabled={savingBatch}
               className="w-full sm:w-auto bg-panel hover:bg-sand/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-panel text-bark border border-bark/12 text-sm font-semibold min-h-11 px-4 rounded-xl flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none"
             >
@@ -841,7 +849,7 @@ export const PurchaseView: React.FC<PurchaseViewProps> = ({
               <div className="flex items-center gap-2.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => { setIsAdding(false); setSaveError(''); setSubmittedWithError(false); }}
+                  onClick={closePurchaseForm}
                   disabled={savingBatch}
                   className="min-h-11 px-4 rounded-xl bg-bark2 hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-bark2 text-sand text-sm font-semibold transition-colors duration-150 ease-out motion-reduce:transition-none"
                 >

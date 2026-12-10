@@ -26,6 +26,11 @@ const TOAST_STYLES: Record<ToastType, { icon: string; iconClass: string }> = {
   warning: { icon: '⚠', iconClass: 'bg-dune/20 text-dune' },
 };
 
+type PopoverElement = HTMLElement & {
+  showPopover?: () => void;
+  hidePopover?: () => void;
+};
+
 const renderToast = (message?: unknown, type?: ToastType) => {
   console.info('[ALERT SHIELDED]:', message);
   try {
@@ -38,7 +43,8 @@ const renderToast = (message?: unknown, type?: ToastType) => {
     if (!container) {
       container = document.createElement('div');
       container.id = containerId;
-      container.className = 'fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-100 flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm md:bottom-4';
+      container.setAttribute('popover', 'manual');
+      container.className = 'fixed top-auto inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-100 m-0 h-auto w-auto max-h-none max-w-none overflow-visible border-0 bg-transparent p-0 outline-none flex flex-col gap-2 pointer-events-none sm:left-auto sm:max-w-sm md:bottom-4';
       document.body.appendChild(container);
     }
 
@@ -59,13 +65,40 @@ const renderToast = (message?: unknown, type?: ToastType) => {
     toast.append(icon, body);
     container.appendChild(toast);
 
+    // Re-promote toast holder to the topmost Top Layer slot so toasts appear
+    // above any open modal <dialog> (BottomSheet, ConfirmDialog, ImageLightbox).
+    const popover = container as PopoverElement;
+    try {
+      if (typeof popover.showPopover === 'function') {
+        if (container.matches(':popover-open')) {
+          popover.hidePopover?.();
+        }
+        popover.showPopover();
+      } else {
+        container.removeAttribute('popover');
+      }
+    } catch {
+      container.removeAttribute('popover');
+    }
+
     requestAnimationFrame(() => {
       toast.className = `${baseClass} duration-200 translate-y-0 opacity-100`;
     });
 
     setTimeout(() => {
       toast.className = `${baseClass} duration-150 translate-y-2 opacity-0`;
-      setTimeout(() => toast.remove(), 180);
+      setTimeout(() => {
+        toast.remove();
+        if (container && container.childElementCount === 0) {
+          try {
+            if (container.hasAttribute('popover') && container.matches(':popover-open')) {
+              (container as PopoverElement).hidePopover?.();
+            }
+          } catch {
+            // Ignore cleanup errors on older browsers.
+          }
+        }
+      }, 180);
     }, 4500);
   } catch (e) {
     console.warn('Could not render toast payload:', e);

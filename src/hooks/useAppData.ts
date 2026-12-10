@@ -592,7 +592,7 @@ export function useAppData() {
     const nextBrand = mapBrand(created);
     setData(prev => ({
       ...prev,
-      brands: [...prev.brands, nextBrand].sort((a, b) => a.name.localeCompare(b.name))
+      brands: [...prev.brands, nextBrand].sort((a, b) => a.name.localeCompare(b.name, 'th'))
     }));
     await loadDashboard();
     return nextBrand;
@@ -607,12 +607,13 @@ export function useAppData() {
       ...prev,
       brands: prev.brands
         .map(b => (b.id === id ? { ...b, name: trimmed } : b))
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .sort((a, b) => a.name.localeCompare(b.name, 'th'))
     }));
   };
 
   const archiveBrand = async (id: string) => {
     await supabase.rpc('archive_brand', { p_brand_id: id }).then(({ error }) => assertNoError(error));
+    setArchivedLoaded(false);
     // archive_brand cascades to the brand's models and their variants, so
     // remove all three locally to mirror the server without a full refetch.
     setData(prev => {
@@ -641,7 +642,7 @@ export function useAppData() {
     const nextModel = mapModel(created);
     setData(prev => ({
       ...prev,
-      models: [...prev.models, nextModel].sort((a, b) => a.name.localeCompare(b.name))
+      models: [...prev.models, nextModel].sort((a, b) => a.name.localeCompare(b.name, 'th'))
     }));
     await loadDashboard();
     return nextModel;
@@ -660,12 +661,13 @@ export function useAppData() {
       ...prev,
       models: prev.models
         .map(m => (m.id === id ? { ...m, name: trimmed, brand_id, image: nextImage || undefined, description: nextDescription || undefined } : m))
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .sort((a, b) => a.name.localeCompare(b.name, 'th'))
     }));
   };
 
   const archiveModel = async (id: string) => {
     await supabase.rpc('archive_model', { p_model_id: id }).then(({ error }) => assertNoError(error));
+    setArchivedLoaded(false);
     // archive_model cascades to the model's variants.
     setData(prev => {
       const removedVariantIds = new Set(prev.variants.filter(v => v.model_id === id).map(v => v.id));
@@ -717,7 +719,7 @@ export function useAppData() {
     const nextVariant = mapVariant(created);
     setData(prev => ({
       ...prev,
-      variants: [...prev.variants, nextVariant].sort((a, b) => a.color.localeCompare(b.color)),
+      variants: [...prev.variants, nextVariant].sort((a, b) => a.color.localeCompare(b.color, 'th')),
       stockSummary: [
         ...prev.stockSummary,
         { variant_id: nextVariant.id, in_stock_qty: 0, in_stock_value: 0 }
@@ -747,12 +749,13 @@ export function useAppData() {
         .map(v => (v.id === id
           ? { ...v, color: trimmedColor, model_id, standard_sale_price: nextPrice, image: nextImage || undefined }
           : v))
-        .sort((a, b) => a.color.localeCompare(b.color))
+        .sort((a, b) => a.color.localeCompare(b.color, 'th'))
     }));
   };
 
   const archiveVariant = async (id: string) => {
     await supabase.rpc('archive_variant', { p_variant_id: id }).then(({ error }) => assertNoError(error));
+    setArchivedLoaded(false);
     setData(prev => ({
       ...prev,
       variants: prev.variants.filter(v => v.id !== id),
@@ -833,29 +836,31 @@ export function useAppData() {
     const nextCustomer = mapCustomer(created);
     setData(prev => ({
       ...prev,
-      customers: [...prev.customers, nextCustomer].sort((a, b) => a.name.localeCompare(b.name))
+      customers: [...prev.customers, nextCustomer].sort((a, b) => a.name.localeCompare(b.name, 'th'))
     }));
     customersLoadedRef.current = true;
     return nextCustomer;
   };
 
   const updateCustomer = async (id: string, customerData: Omit<Customer, 'id'>) => {
-    await refreshAfter(
-      supabase
-        .from('customers')
-        .update({
-          name: customerData.name.trim(),
-          phone: customerData.phone.trim(),
-          facebook: customerData.facebook.trim(),
-          note: customerData.note.trim()
-        })
-        .eq('id', id)
-        .then(({ error }) => assertNoError(error)),
-      async () => {
-        customersLoadedRef.current = false;
-        await ensureOrdersLoaded(true);
-      }
-    );
+    const trimmed = {
+      name: customerData.name.trim(),
+      phone: customerData.phone.trim(),
+      facebook: customerData.facebook.trim(),
+      note: customerData.note.trim()
+    };
+    await supabase
+      .from('customers')
+      .update(trimmed)
+      .eq('id', id)
+      .then(({ error }) => assertNoError(error));
+
+    setData(prev => ({
+      ...prev,
+      customers: prev.customers
+        .map(c => (c.id === id ? { ...c, ...trimmed } : c))
+        .sort((a, b) => a.name.localeCompare(b.name, 'th'))
+    }));
   };
 
   const createOrder = async (orderData: {

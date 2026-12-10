@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const STORAGE_KEY = 'bc.favs';
 
@@ -17,8 +17,10 @@ const read = (): string[] => {
    the caller can pick the matching toast. */
 export function useFavorites() {
   const [favorites, setFavorites] = useState<string[]>(read);
+  const favoritesRef = useRef<string[]>(favorites);
 
   useEffect(() => {
+    favoritesRef.current = favorites;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(favorites));
     } catch {
@@ -27,10 +29,13 @@ export function useFavorites() {
   }, [favorites]);
 
   const toggle = useCallback((modelId: string) => {
-    const adding = !favorites.includes(modelId);
-    setFavorites(adding ? [...favorites, modelId] : favorites.filter(id => id !== modelId));
+    const current = favoritesRef.current;
+    const adding = !current.includes(modelId);
+    const next = adding ? [...current, modelId] : current.filter(id => id !== modelId);
+    favoritesRef.current = next;
+    setFavorites(next);
     return adding;
-  }, [favorites]);
+  }, []);
 
   const isFavorite = useCallback((modelId: string) => favorites.includes(modelId), [favorites]);
 

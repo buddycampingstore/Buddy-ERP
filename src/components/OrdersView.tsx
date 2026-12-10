@@ -688,7 +688,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
   };
 
-  const resetOrderForm = () => {
+  const resetOrderForm = React.useCallback(() => {
     setEditingOrder(null);
     setSaveError('');
     setSubmittedWithError(false);
@@ -703,7 +703,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setShowCustomerForm(false);
     setExpandedDiscountRows(new Set());
     setItems([{ variant_id: '', qty: 1, sale_price: 0, discount: 0 }]);
-  };
+  }, []);
 
   const closeOrderForm = () => {
     setIsAdding(false);
@@ -809,9 +809,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     setSavingOrder(true);
     try {
       const selectedCustomer = data.customers.find(customer => customer.id === customerId);
+      const preservedSnapshot =
+        editingOrder && !editingOrder.customer_id && customerId === 'general'
+          ? editingOrder.customer_name_snapshot
+          : undefined;
       const payload = {
         customer_id: customerId === 'general' ? null : customerId,
-        customer_name_snapshot: selectedCustomer?.name || 'ลูกค้าทั่วไป',
+        customer_name_snapshot: selectedCustomer?.name || preservedSnapshot || 'ลูกค้าทั่วไป',
         date,
         channel,
         status,
@@ -917,6 +921,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       return;
     }
     if (productOptions.length > 0 && setupProgress.activeStockQty > 0) {
+      resetOrderForm();
       setIsAdding(true);
     }
     onConsumeQuickOpen?.();
@@ -927,6 +932,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     productOptions.length,
     productsLoaded,
     quickOpen,
+    resetOrderForm,
     setupProgress.activeStockQty
   ]);
 
@@ -1365,7 +1371,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                     );
                     const rowHasError = Boolean(error) || missingVariantErr || invalidNumberErr;
                     const requestedForVariant = requestedByVariant.get(item.variant_id) || 0;
-                    const cannotIncrementQty = Boolean(option && requestedForVariant >= option.stock);
+                    const cannotIncrementQty = Boolean(item.variant_id) && (!option || requestedForVariant >= option.stock);
                     const showItemDiscount = item.discount !== 0 || expandedDiscountRows.has(idx);
 
                     // Resolve current parent hierarchy for Brand -> Model -> Variant

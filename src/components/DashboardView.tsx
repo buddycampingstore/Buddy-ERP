@@ -517,7 +517,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {pendingOrdersCount.toLocaleString('th-TH')} บิล
             </h3>
             <p className="text-xs text-bark mt-1 flex items-center gap-0.5 font-semibold group-hover:text-bark2 transition-colors duration-150 ease-out">
-              ดูรายการรอส่ง <ArrowUpRight className="size-3.5 shrink-0 text-copper" aria-hidden="true" />
+              ดูบิลที่ยังไม่สำเร็จ <ArrowUpRight className="size-3.5 shrink-0 text-copper" aria-hidden="true" />
             </p>
           </div>
         </button>

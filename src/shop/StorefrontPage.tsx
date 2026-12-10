@@ -173,6 +173,12 @@ export const StorefrontPage: React.FC = () => {
     });
   }, [modelCards, searchQuery, selectedBrandId, sortBy, inStockOnly, favOnly, favorites]);
 
+  const activeFavoriteCount = useMemo(() => {
+    if (favorites.length === 0 || modelCards.length === 0) return 0;
+    const activeIds = new Set(modelCards.map(card => card.modelId));
+    return favorites.reduce((sum, id) => sum + (activeIds.has(id) ? 1 : 0), 0);
+  }, [favorites, modelCards]);
+
   const detailCard = detail ? modelCards.find(c => c.modelId === detail.modelId) : undefined;
 
   useEffect(() => {
@@ -348,7 +354,7 @@ export const StorefrontPage: React.FC = () => {
               className={`${chipClass(favOnly)} min-h-11`}
             >
               <Heart className="w-3.5 h-3.5" fill={favOnly ? 'currentColor' : 'none'} />
-              รายการโปรด{favorites.length > 0 && ` (${favorites.length})`}
+              รายการโปรด{activeFavoriteCount > 0 && ` (${activeFavoriteCount})`}
             </button>
           </div>
         </div>

@@ -702,7 +702,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
     setVariantEditId(v.id);
     setVariantColor(v.color);
     setVariantModelId(v.model_id);
-    setVariantStandardSalePrice(v.standard_sale_price ? String(v.standard_sale_price) : '');
+    setVariantStandardSalePrice(v.standard_sale_price != null ? String(v.standard_sale_price) : '');
     setVariantImage(v.image || '');
     setShowVariantForm(true);
   };

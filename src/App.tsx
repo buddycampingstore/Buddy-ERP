@@ -216,21 +216,29 @@ export default function App() {
     loadingSlices
   ]);
 
-  const openTab = useCallback((tab: TabType) => {
-    if (tab === activeTab) return;
+  const openTab = useCallback((tab: TabType, afterSwitch?: () => void) => {
+    if (tab === activeTab && !hasUnsavedFormRef.current) {
+      afterSwitch?.();
+      return;
+    }
     if (hasUnsavedFormRef.current) {
+      if (tab === activeTab && !afterSwitch) return;
       void confirm({
         title: 'มีข้อมูลที่ยังไม่ได้บันทึก',
-        message: 'หากเปลี่ยนหน้าตอนนี้ ข้อมูลที่กำลังกรอกอยู่ในฟอร์มจะหายไป ต้องการเปลี่ยนหน้าหรือไม่?',
-        confirmLabel: 'เปลี่ยนหน้า',
+        message: 'หากเปลี่ยนหน้าตอนนี้ ข้อมูลที่กำลังกรอกอยู่ในฟอร์มจะหายไป ต้องการดำเนินการต่อหรือไม่?',
+        confirmLabel: tab === activeTab ? 'ดำเนินการต่อ' : 'เปลี่ยนหน้า',
         cancelLabel: 'อยู่หน้าเดิม',
         tone: 'danger'
       }).then((ok) => {
-        if (ok) switchTabImmediate(tab);
+        if (ok) {
+          switchTabImmediate(tab);
+          afterSwitch?.();
+        }
       });
       return;
     }
     switchTabImmediate(tab);
+    afterSwitch?.();
   }, [activeTab, confirm, switchTabImmediate]);
 
   const handleSelectMonth = useCallback((month: string) => {
@@ -239,28 +247,44 @@ export default function App() {
   }, [loadDashboard]);
 
   const handleOpenPendingOrders = useCallback(() => {
-    setOrderFilters({ status: 'confirmed', search: '' });
-    openTab('orders');
-  }, [openTab, setOrderFilters]);
+    openTab('orders', () => {
+      const knownStatuses = new Set<string>([
+        ...data.orders.map((order) => order.status),
+        ...(dashboardSummary?.recent_orders.map((order) => order.status) ?? []),
+      ]);
+      const targetStatus = knownStatuses.has('confirmed')
+        ? 'confirmed'
+        : knownStatuses.has('pending')
+          ? 'pending'
+          : knownStatuses.has('shipped')
+            ? 'shipped'
+            : 'all';
+      setOrderFilters({ status: targetStatus, search: '' });
+    });
+  }, [dashboardSummary, data.orders, openTab, setOrderFilters]);
 
   const handleOpenOrderById = useCallback((orderId: string) => {
-    setOrderFilters({ status: 'all', search: orderId });
-    openTab('orders');
+    openTab('orders', () => {
+      setOrderFilters({ status: 'all', search: orderId });
+    });
   }, [openTab, setOrderFilters]);
 
   const handleRestockVariant = useCallback((variantId: string) => {
-    setPrefillPurchaseVariantId(variantId);
-    openTab('purchase');
+    openTab('purchase', () => {
+      setPrefillPurchaseVariantId(variantId);
+    });
   }, [openTab]);
 
   const handleQuickCreatePurchase = useCallback(() => {
-    setQuickOpenPurchase(true);
-    openTab('purchase');
+    openTab('purchase', () => {
+      setQuickOpenPurchase(true);
+    });
   }, [openTab]);
 
   const handleQuickCreateOrder = useCallback(() => {
-    setQuickOpenOrder(true);
-    openTab('orders');
+    openTab('orders', () => {
+      setQuickOpenOrder(true);
+    });
   }, [openTab]);
 
   const retry = {
